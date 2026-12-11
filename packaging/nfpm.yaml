@@ -14,6 +14,12 @@ license: Proprietary
 umask: 0o022
 
 contents:
+  - src: docs/releases/windows-v0.3.2-rc.1.md
+    dst: /opt/sma/docs/releases/windows-v0.3.2-rc.1.md
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
   - src: docs/center-push.md
     dst: /opt/sma/docs/center-push.md
     file_info:
