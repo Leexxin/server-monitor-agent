@@ -2,6 +2,7 @@
 param(
     [string]$MsiPath,
     [string]$ListenAddress,
+    [string]$CenterConfigPath,
     [string[]]$AllowedSource,
     [switch]$ShowToken
 )
@@ -73,6 +74,33 @@ try {
             New-NetFirewallRule -Name $ruleName -DisplayName 'SMA Agent inbound' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -RemoteAddress $AllowedSource -Program (Join-Path $env:ProgramFiles 'SMA/sma.exe') -Profile Any | Out-Null
         }
         Write-Step "Firewall configured for specified sources, TCP $port."
+    }
+    # A protected per-device sidecar is separate from the public MSI and its logs.
+    if (-not $CenterConfigPath) {
+        $sidecar = Join-Path $PSScriptRoot 'sma-center.json'
+        if (Test-Path -LiteralPath $sidecar) { $CenterConfigPath = $sidecar }
+    }
+    if ($CenterConfigPath) {
+        $raw = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $CenterConfigPath).Path)
+        $pushConfig = $raw | ConvertFrom-Json
+        $centerUri = [Uri]$pushConfig.centerUrl
+        if ($centerUri.Scheme -notin @('http','https') -or $centerUri.UserInfo -or $centerUri.Query -or $centerUri.Fragment -or $centerUri.AbsolutePath -ne '/' -or $pushConfig.enrollmentToken -notmatch '^[A-Za-z0-9_-]{43}$') { throw 'Invalid center configuration.' }
+        $target = Join-Path $data 'center.json'
+        $stage = Join-Path $data ([IO.Path]::GetRandomFileName())
+        try {
+            [IO.File]::WriteAllBytes($stage,[byte[]]@())
+            $acl = New-Object Security.AccessControl.FileSecurity
+            $acl.SetAccessRuleProtection($true,$false)
+            foreach ($sid in @('S-1-5-18','S-1-5-32-544')) {
+                $identityRef = New-Object Security.Principal.SecurityIdentifier($sid)
+                $rule = New-Object Security.AccessControl.FileSystemAccessRule($identityRef,'FullControl','Allow')
+                $acl.AddAccessRule($rule)
+            }
+            Set-Acl -LiteralPath $stage -AclObject $acl
+            [IO.File]::WriteAllText($stage,$raw,(New-Object Text.UTF8Encoding($false)))
+            Move-Item -LiteralPath $stage -Destination $target -Force
+        } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force } }
+        Write-Step 'Center push configured. Check the center notifications after installation.'
     }
     Invoke-Ctl -Arguments @('enable')
     Invoke-Ctl -Arguments @('doctor')

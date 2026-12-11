@@ -109,3 +109,7 @@ sudo sma-ctl uninstall --purge --yes    # 非交互，删除 /opt/sma
 ## 6. 管理员发布更新
 
 GOFTP 分享根目录保留固定入口 `install-sma.sh`、`.sha256` 和 `latest.txt`；每个版本的 `checksums.txt`、`sma-ctl.sh`、其 `.sha256` 和所有安装包放入独立的 `v版本/`。发布时运行 `sh scripts/deploy-share.sh 版本`；脚本校验并回读版本目录，最后更新根目录的 `latest.txt`。详见[一键安装与版本目录](automatic-installation.md)。HTTP 同源校验用于发现传输和发布错误，生产建议使用 HTTPS 和独立只读下载入口。
+
+## 主动上报中心
+
+可在安装时提供每机受保护配置，安装后主动推送，中心通知待所有者选择后接入。现有拉取接口不变。见 [安装后主动上报](center-push.md)。

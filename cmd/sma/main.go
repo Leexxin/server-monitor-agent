@@ -17,6 +17,7 @@ import (
 	"sma/internal/collector"
 	"sma/internal/config"
 	"sma/internal/discovery"
+	"sma/internal/reporting"
 	"sma/internal/snapshot"
 	"sma/internal/web"
 )
@@ -86,6 +87,7 @@ func run(rootCtx context.Context, started func()) (result error) {
 	rootCtx, stop := signal.NotifyContext(rootCtx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	started()
+	go reporting.New(buildinfo.Version).Run(rootCtx, cfg.CenterConfigFile, service, logger)
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("server monitor agent started", "address", cfg.ListenAddress, "version", buildinfo.Version)

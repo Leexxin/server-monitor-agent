@@ -546,3 +546,7 @@ if memory and memory["totalBytes"]:
 - 删除字段或改变单位需要升级新的 schemaVersion 和 API 路径。
 
 从 v0.2.8 起，快照直接带 `agentVersion`（如 `v0.2.8`），可用于资产展示与故障定位。旧版 Agent 没有此字段时，仍可调用 `/version` 查询；`agentVersion` 是程序版本，不是 `schemaVersion`，请勿用它判断字段结构兼容性。
+
+## 主动上报中心
+
+可在安装时提供每机受保护配置，安装后主动推送，中心通知待所有者选择后接入。现有拉取接口不变。见 [安装后主动上报](center-push.md)。

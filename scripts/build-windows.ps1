@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Version = '0.3.1-rc.1', [string]$MsiVersion = '0.3.1', [string]$Revision = 'unknown')
+param([string]$Version = '0.3.2-rc.1', [string]$MsiVersion = '0.3.2', [string]$Revision = 'unknown')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = Split-Path -Parent $PSScriptRoot

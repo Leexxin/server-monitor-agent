@@ -5,8 +5,8 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("SMA 管理中心")]
 [assembly:System.Reflection.AssemblyProduct("SMA")]
-[assembly:System.Reflection.AssemblyVersion("0.3.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.3.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.3.2.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.3.2.0")]
 
 namespace SmaManager {
     internal static class Program {

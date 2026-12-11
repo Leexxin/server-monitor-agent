@@ -38,6 +38,10 @@ chown root:sma /opt/sma/config /opt/sma/config/sma.env
 chmod 0750 /opt/sma/config
 chmod 0640 /opt/sma/config/sma.env
 
+if [ -f /opt/sma/config/center.json ]; then
+    chown sma:sma /opt/sma/config/center.json
+    chmod 0600 /opt/sma/config/center.json
+fi
 /opt/sma/bin/sma-ctl prepare-auth
 mkdir -p /usr/local/bin
 if [ ! -e /usr/local/bin/sma-ctl ] && [ ! -L /usr/local/bin/sma-ctl ]; then
