@@ -14,6 +14,18 @@ license: Proprietary
 umask: 0o022
 
 contents:
+  - src: docs/center-push.md
+    dst: /opt/sma/docs/center-push.md
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
+  - src: scripts/configure-center.sh
+    dst: /opt/sma/bin/configure-center.sh
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
   - src: docs/releases/v0.2.9.md
     dst: /opt/sma/docs/releases/v0.2.9.md
     file_info:

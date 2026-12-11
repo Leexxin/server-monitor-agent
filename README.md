@@ -57,3 +57,5 @@ Windows 推荐直接运行 MSI，安装完成打开“SMA 管理中心”。服�
 - 架构目标：amd64、arm64
 - Go：1.23 或更高版本
 - 部署方式：优先使用 systemd，也可运行于容器
+
+- [安装后主动上报中心](docs/center-push.md)：逐机配置、通知确认、Linux/Windows 安装、时效与重试。

@@ -49,6 +49,11 @@ jobs:
           $oldMsi = (Get-ChildItem $previous -Filter *.msi).FullName
           if ((Get-FileHash $oldMsi -Algorithm SHA256).Hash -ne '5b28a71a9f6af8a8be73b2d6d85a38822926d1b93911d1017e09e9915ec6332a') { throw 'Previous MSI checksum mismatch' }
           ./packaging/windows/test-windows.ps1 -Lifecycle -MsiPath (Resolve-Path dist/windows/*.msi).Path -PreviousMsiPath $oldMsi
+      - name: Verify installed Windows Agent pushes with protected sidecar
+        shell: powershell
+        env:
+          SMA_RUN_WINDOWS_INSTALL_TESTS: '1'
+        run: ./packaging/windows/test-push.ps1 -MsiPath (Resolve-Path dist/windows/*.msi).Path
       - name: Upload GUI rendering evidence
         if: always()
         uses: actions/upload-artifact@v4

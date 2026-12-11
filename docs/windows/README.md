@@ -163,3 +163,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## 安装后主动上报
+
+新版安装脚本可从同目录 `sma-center.json` 或 `-CenterConfigPath` 加载每机配置，安装后自动推送至中心通知。默认本机监听可保留。见 [主动上报中心](../center-push.md)。

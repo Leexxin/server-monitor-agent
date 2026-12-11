@@ -252,6 +252,14 @@ if [ ! -e /usr/local/bin/sma-ctl ] && [ ! -L /usr/local/bin/sma-ctl ]; then
 elif [ "$(readlink /usr/local/bin/sma-ctl 2>/dev/null || true)" != /opt/sma/bin/sma-ctl ]; then
     log 'Existing /usr/local/bin/sma-ctl was preserved; use /opt/sma/bin/sma-ctl.'
 fi
+if [ -n "${SMA_CENTER_CONFIG_SOURCE:-}" ]; then
+    [ -f "$SMA_CENTER_CONFIG_SOURCE" ] || fatal 'Center configuration file not found.'
+    center_stage=$(mktemp /opt/sma/config/.center.XXXXXX)
+    cat "$SMA_CENTER_CONFIG_SOURCE" > "$center_stage"
+    chmod 0600 "$center_stage"
+    chown sma:sma "$center_stage"
+    mv "$center_stage" /opt/sma/config/center.json
+fi
 run_logged /opt/sma/bin/sma-ctl prepare-auth
 
 case "$service_manager" in

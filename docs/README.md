@@ -26,3 +26,7 @@
 | Ubuntu/Debian 包名冲突修复 | [v0.2.9 发布说明](releases/v0.2.9.md) |
 
 首次使用建议从全生命周期操作开始；遇到面板无数据时，先按照排障文档从调用方环境验证地址和鉴权。
+
+- [安装后主动上报中心](center-push.md)：逐机配置、通知确认、Linux/Windows 安装、时效与重试。
+
+- [Windows v0.3.2-rc.1 开发候选](releases/windows-v0.3.2-rc.1.md)。

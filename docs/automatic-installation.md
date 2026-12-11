@@ -57,3 +57,7 @@ Ubuntu/Debian v0.2.9 起使用独立包名 `server-monitor-agent`，不再与发
 若下载的 `install-sma.sh` 第一行不是 `#!/bin/sh`，说明分享返回了 HTML 网页；先检查根目录固定入口和分享权限，不要执行该文件。安装器也会拒绝下载到的 HTML。检查日志：`tail -n 100 /var/log/sma-install.log`；服务状态：`/opt/sma/bin/sma-ctl status`。
 
 当前内网分享使用 HTTP，同源 SHA-256 主要用于发现发布或传输错误，不能防止链路同时被篡改。生产环境应使用 HTTPS，并从可信渠道核对入口脚本。完整升级与卸载命令见[全生命周期操作](lifecycle.md)。
+
+## 主动上报中心
+
+可在安装时提供每机受保护配置，安装后主动推送，中心通知待所有者选择后接入。现有拉取接口不变。见 [安装后主动上报](center-push.md)。
