@@ -47,6 +47,6 @@ try {
 } finally {
     Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     $ctl = Join-Path $env:ProgramFiles 'SMA/sma-ctl.exe'
-    if (Test-Path -LiteralPath $ctl) { & $ctl uninstall --purge --yes }
+    if (Test-Path -LiteralPath $ctl) { & "$PSScriptRoot/uninstall-sma.ps1" -Purge -Yes }
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
 }
