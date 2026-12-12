@@ -20,12 +20,29 @@ type Snapshot struct {
 	CollectorInfo map[string]CollectorStatus `json:"-"`
 }
 
+type HostIdentity struct {
+	MachineIDHash string `json:"machineIdHash,omitempty"`
+	SystemUUID    string `json:"systemUuid,omitempty"`
+}
+
+type NetworkInterface struct {
+	Name      string   `json:"name"`
+	MAC       string   `json:"mac,omitempty"`
+	Addresses []string `json:"addresses"`
+	Up        bool     `json:"up"`
+}
+
 type Host struct {
-	Hostname           string   `json:"hostname"`
-	OS                 string   `json:"os,omitempty"`
-	Architecture       string   `json:"architecture,omitempty"`
-	SystemMountpoint   string   `json:"systemMountpoint,omitempty"`
-	UnsupportedMetrics []string `json:"unsupportedMetrics,omitempty"`
+	OSName             string             `json:"osName,omitempty"`
+	OSVersion          string             `json:"osVersion,omitempty"`
+	KernelVersion      string             `json:"kernelVersion,omitempty"`
+	Identity           *HostIdentity      `json:"identity,omitempty"`
+	Interfaces         []NetworkInterface `json:"interfaces,omitempty"`
+	Hostname           string             `json:"hostname"`
+	OS                 string             `json:"os,omitempty"`
+	Architecture       string             `json:"architecture,omitempty"`
+	SystemMountpoint   string             `json:"systemMountpoint,omitempty"`
+	UnsupportedMetrics []string           `json:"unsupportedMetrics,omitempty"`
 }
 
 type CPU struct {
