@@ -167,3 +167,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## 安装后主动上报
 
 新版安装脚本可从同目录 `sma-center.json` 或 `-CenterConfigPath` 加载每机配置，安装后自动推送至中心通知。默认本机监听可保留。见 [主动上报中心](../center-push.md)。
+
+## 系统身份与信息维度
+
+新增可选系统名称、显示版本、构建号、MachineGuid 的域隔离 SHA-256 和网卡 MAC/IP。原始 MachineGuid 不上报；不提权读取缺失字段。v1 保持兼容，交叉编译不能代替 Windows 实机验收；未更新 Agent 时不会自动出现这些字段。

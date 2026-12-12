@@ -145,6 +145,7 @@ func hostInfo(hostname string) model.Host {
 		host.SystemMountpoint = drive + `\`
 		host.UnsupportedMetrics = []string{"load", "cpu.perCore", "memory.freeBytes", "memory.cachedBytes", "memory.buffersBytes", "memory.swapTotalBytes", "memory.swapFreeBytes", "filesystem.files", "filesystem.filesFree", "disk.ioSeconds", "disk.weightedIOSeconds"}
 	}
+	enrichHost(&host)
 	return host
 }
 

@@ -550,3 +550,9 @@ if memory and memory["totalBytes"]:
 ## 主动上报中心
 
 可在安装时提供每机受保护配置，安装后主动推送，中心通知待所有者选择后接入。现有拉取接口不变。见 [安装后主动上报](center-push.md)。
+
+## 可选主机资料扩展（v1 兼容）
+
+host 增加 osName、osVersion、kernelVersion，可选 identity（machineIdHash、systemUuid）和 interfaces[]（name、mac、addresses、up）。Linux 只读 os-release、machine-id、可读 DMI UUID 和 Uname；Windows 只读注册表 ProductName/DisplayVersion/CurrentBuildNumber/MachineGuid。machine-id/MachineGuid 只输出带固定域隔离前缀的 SHA-256，原始值不出机。权限不足或不支持时字段缺失，不提权或填零。
+
+网卡最多 64 个，每接口最多 32 个全局单播地址；排除回环，不将 Docker 地址自动当作管理地址。cpu.logicalCount、memory.totalBytes 是来宾实测，不代表虚拟化分配容量。文件系统逐挂载点统计，不相加当成分配磁盘大小。系统安装身份随重装可能改变，镜像克隆若未重新生成身份可能重复；中心应提示冲突而非盲目合并。v1 新字段可选，旧消费者忽略未知字段；旧 Agent 仍可被中心采集，但不能仅凭 IP 自动证明虚拟机身份。
