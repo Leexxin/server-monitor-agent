@@ -19,15 +19,15 @@ try {
     if ($current.Version -notmatch '^v?(\d+\.\d+\.\d+)(?:-[A-Za-z0-9.-]+)?$') { throw 'Invalid installed version.' }
     if ($targetVersion -le [Version]$Matches[1]) { Write-Step 'The installed version is current; no downgrade or reinstall performed.'; exit 0 }
     if ($manifest.packageName -notmatch '^sma_[A-Za-z0-9.+-]+_windows_amd64\.msi$' -or $manifest.sha256 -notmatch '^[a-f0-9]{64}$' -or $manifest.size -le 0 -or $manifest.size -gt 67108864) { throw 'Invalid update package metadata.' }
-    $uri=[Uri]$manifest.url
-    if ($uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Fragment) { throw 'Invalid package URL.' }
+    if ($manifest.downloadPath -ne ('/api/agent-updates/windows/package?sha256='+$manifest.sha256)) { throw 'Invalid authenticated package path.' }
+    $uri=[Uri]::new($center,[string]$manifest.downloadPath)
     Write-Step ('Available version: '+$manifest.version)
     if ($CheckOnly) { Write-Step 'Check only; installation unchanged.'; exit 0 }
     $stage=Join-Path $data ('updates/'+[Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $stage | Out-Null
     # The inherited data-directory ACL permits only SYSTEM and Administrators.
     $package=Join-Path $stage $manifest.packageName
-    Invoke-WebRequest -UseBasicParsing -Uri $uri.AbsoluteUri -OutFile $package -TimeoutSec 600 | Out-Null
+    Invoke-WebRequest -UseBasicParsing -Uri $uri.AbsoluteUri -Headers @{Authorization=('Bearer '+$config.enrollmentToken)} -MaximumRedirection 0 -OutFile $package -TimeoutSec 600 | Out-Null
     if ((Get-Item -LiteralPath $package).Length -ne $manifest.size -or (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Update checksum or size mismatch; existing installation unchanged.' }
     $installer=$null;$database=$null
     try {

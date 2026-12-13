@@ -38,8 +38,8 @@ try {
             while ($http.IsListening) {
                 $c=$http.GetContext();$path=$c.Request.Url.AbsolutePath
                 $c.Response.ContentType='application/json'
-                if ($path -eq '/package.msi') {
-                    if ($c.Request.Headers['Authorization']) {$c.Response.StatusCode=400;$c.Response.Close();continue}
+                if ($path -eq '/api/agent-updates/windows/package') {
+                    if ($c.Request.Headers['Authorization'] -ne "Bearer $key") {$c.Response.StatusCode=401;$c.Response.Close();continue}
                     $bytes=[IO.File]::ReadAllBytes($msi);$c.Response.ContentType='application/octet-stream'
                 } elseif ($c.Request.Headers['Authorization'] -ne "Bearer $key") {$c.Response.StatusCode=401;$c.Response.Close();continue}
                 elseif ($path -eq '/api/agent-discovery') {
@@ -52,7 +52,7 @@ try {
                     $mode=(Get-Content -Raw (Join-Path $temp 'mode')).Trim()
                     $sum=if($mode -eq 'badHash'){'0'*64}else{$hash}
                     $version=if($mode -eq 'old'){'0.3.1-rc.1'}else{'0.3.3-rc.1'}
-                    $json=@{version=$version;packageName='sma_0.3.3-rc.1_windows_amd64.msi';sha256=$sum;size=$size;url="http://127.0.0.1:$port/package.msi"}|ConvertTo-Json
+                    $json=@{version=$version;packageName='sma_0.3.3-rc.1_windows_amd64.msi';sha256=$sum;size=$size;downloadPath=('/api/agent-updates/windows/package?sha256='+$sum)}|ConvertTo-Json
                     $bytes=[Text.Encoding]::UTF8.GetBytes($json)
                 } else {$c.Response.StatusCode=404;$c.Response.Close();continue}
                 $c.Response.StatusCode=200;$c.Response.ContentLength64=$bytes.Length;$c.Response.OutputStream.Write($bytes,0,$bytes.Length);$c.Response.Close()

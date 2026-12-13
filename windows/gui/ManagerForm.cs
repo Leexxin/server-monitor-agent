@@ -108,7 +108,7 @@ namespace SmaManager {
             cards.Controls.Add(Card("CPU 使用率",cpu,"两次累计采样计算"),0,0);cards.Controls.Add(Card("内存使用率",memory,"物理内存"),1,0);cards.Controls.Add(Card("系统盘使用率",disk,"Windows 系统卷"),2,0);
             Add(page,cards,130); facts.ForeColor=Muted; Add(page,facts,48);
             Add(page,new Label {Text="接入 sma-center",Font=new Font(Font,FontStyle.Bold)},26);
-            Add(page,Note("1. 选择调用方能够访问的本机 IP。  2. 复制 Agent URL。  3. 到“连接与 Token”复制凭据。"),32);
+            Add(page,Note("新安装自动上报中心，请在中心“通知”确认接入。以下地址与 Token 可用于手工对接。"),32);
             host.DropDownStyle=ComboBoxStyle.DropDownList;host.Width=210; host.AccessibleName="用于对接的本机 IP";
             host.SelectedIndexChanged+=delegate { UpdateUrl(); };
             Add(page,Actions(host,Button("刷新本机 IP",delegate { LoadAddresses(); return Task.FromResult(0); })),48);

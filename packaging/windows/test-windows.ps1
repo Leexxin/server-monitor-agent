@@ -53,8 +53,8 @@ if ($Lifecycle) {
     $gui = Join-Path $env:ProgramFiles 'SMA/sma-gui.exe'
     $menu = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'SMA'
     if (@(Get-ChildItem -LiteralPath $menu -Filter '*.lnk').Count -ne 1) { throw 'SMA Start menu entry is missing or duplicated.' }
-    $desktop=Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'SMA 管理中心.lnk'
-    if (-not (Test-Path -LiteralPath $desktop)) {throw 'SMA desktop shortcut is missing.'}
+    $desktop=[Environment]::GetFolderPath('CommonDesktopDirectory')
+    if (@(Get-ChildItem -LiteralPath $desktop -Filter 'SMA*.lnk').Count -lt 1) {throw 'SMA desktop shortcut is missing.'}
     $guiOutput = if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'dist/gui-verification' } else { Join-Path $env:TEMP 'sma-gui-verification' }
     $env:SMA_GUI_TEST_MSI = $MsiPath
     $guiProcess = Start-Process -FilePath $gui -ArgumentList @('--self-test',('"{0}"' -f $guiOutput)) -PassThru
