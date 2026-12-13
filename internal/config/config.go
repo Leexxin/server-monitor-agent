@@ -16,6 +16,8 @@ import (
 const defaultFSTypes = "proc,sysfs,devtmpfs,devpts,cgroup,cgroup2,securityfs,debugfs,tracefs,pstore,configfs,fusectl,mqueue,hugetlbfs"
 
 type Config struct {
+	InitCenter               bool
+	CenterURL                string
 	CenterConfigFile         string
 	ListenAddress            string
 	TelemetryPath            string
@@ -55,6 +57,8 @@ func Parse(args []string) (Config, error) {
 	excludeMounts := fs.String("filesystem.exclude-mountpoints", env("SMA_FILESYSTEM_EXCLUDE_MOUNTPOINTS", "^/(dev|proc|sys|run/credentials)(/|$)"), "mountpoint exclusion regexp")
 	excludeDevices := fs.String("disk.exclude-devices", env("SMA_DISK_EXCLUDE_DEVICES", "^(loop|ram|fd|sr)[0-9]*$"), "device exclusion regexp")
 	authTokenFile := fs.String("web.auth-token-file", env("SMA_AUTH_TOKEN_FILE", ""), "file containing bearer token")
+	initCenter := fs.Bool("center.init-config", false, "initialize a protected per-device center identity without starting the server")
+	centerURL := fs.String("center.url", env("SMA_CENTER_URL", "http://192.168.33.124:8080"), "default center URL for new installations; off disables initial enrollment")
 	centerConfigFile := fs.String("center.config-file", env("SMA_CENTER_CONFIG_FILE", ""), "protected center push configuration file (default next to auth token)")
 	tlsCertFile := fs.String("web.tls-cert-file", env("SMA_TLS_CERT_FILE", ""), "TLS certificate file")
 	tlsKeyFile := fs.String("web.tls-key-file", env("SMA_TLS_KEY_FILE", ""), "TLS private key file")
@@ -122,6 +126,7 @@ func Parse(args []string) (Config, error) {
 		*centerConfigFile = filepath.Join(root, "center.json")
 	}
 	return Config{
+		InitCenter: *initCenter, CenterURL: *centerURL,
 		CenterConfigFile: *centerConfigFile,
 		ListenAddress:    *listen, TelemetryPath: *telemetryPath, EnabledCollectors: collectors,
 		CollectorTimeout: *collectorTimeout, CacheTTL: *cacheTTL, ProcPath: *procPath,

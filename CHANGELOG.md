@@ -67,3 +67,8 @@
 
 - 增加外部触发的服务发现及固定地址上报。
 - 提供双架构 DEB、RPM、APK 和通用安装包。
+
+## Managed installation development
+
+- Fresh managed installs enable authenticated remote listening and create a per-device reporting identity; reinstallations preserve existing configuration.
+- Windows adds a branded application/shortcut/tray icon, close-to-tray background operation, and GUI/CLI online upgrades through the configured center with package identity/hash checks.

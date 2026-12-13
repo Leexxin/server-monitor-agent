@@ -17,7 +17,9 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+	"os/exec"
 	"sma/internal/buildinfo"
+	"sma/internal/reporting"
 	"sma/internal/securefile"
 	"sma/internal/winagent"
 )
@@ -31,7 +33,7 @@ func main() {
 
 func execute(args []string) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
-		fmt.Println("SMA Windows management\n  status | doctor | start | stop | restart | enable | disable | logs\n  config show | config listen IP:PORT\n  token show | token reset --yes\n  version\n  Install/upgrade: install-sma.ps1; uninstall: uninstall-sma.ps1 [-Purge] [-Yes]\nRun management commands in an elevated terminal. Tokens are shown only by token show.")
+		fmt.Println("SMA Windows management\n  status | doctor | start | stop | restart | enable | disable | logs | upgrade [--check]\n  config show | config listen IP:PORT\n  token show | token reset --yes\n  version\n  Install/upgrade: install-sma.ps1; uninstall: uninstall-sma.ps1 [-Purge] [-Yes]\nRun management commands in an elevated terminal. Tokens are shown only by token show.")
 		return nil
 	}
 	if args[0] == "version" {
@@ -43,6 +45,11 @@ func execute(args []string) error {
 		return errors.New("administrator privileges required; open PowerShell as Administrator")
 	}
 	switch args[0] {
+	case "upgrade":
+		if len(args) > 2 || (len(args) == 2 && args[1] != "--check") {
+			return errors.New("usage: upgrade [--check]")
+		}
+		return onlineUpgrade(len(args) == 2)
 	case "provision":
 		return provision()
 	case "configure-recovery":
@@ -166,6 +173,7 @@ func execute(args []string) error {
 }
 
 func provision() error {
+	fresh := false
 	if windows.RtlGetVersion().BuildNumber < 17763 {
 		return errors.New("SMA requires Windows 10 build 17763 or Windows Server 2019 or later")
 	}
@@ -179,7 +187,8 @@ func provision() error {
 	}
 	c, err := winagent.ReadConfig()
 	if errors.Is(err, os.ErrNotExist) {
-		c = winagent.Config{ListenAddress: "127.0.0.1:9108", AuthTokenFile: winagent.TokenPath()}
+		fresh = true
+		c = winagent.Config{ListenAddress: "0.0.0.0:9108", AuthTokenFile: winagent.TokenPath()}
 		// Do not silently regenerate a missing token for an existing configuration.
 		if _, err := os.Stat(c.AuthTokenFile); errors.Is(err, os.ErrNotExist) {
 			if err := writeToken(c.AuthTokenFile); err != nil {
@@ -187,6 +196,9 @@ func provision() error {
 			}
 		}
 		if err := winagent.SaveConfig(c); err != nil {
+			return err
+		}
+		if err := winagent.WriteProtected(filepath.Join(winagent.DataDir(), "network-default.pending"), []byte("pending")); err != nil {
 			return err
 		}
 	} else if err != nil {
@@ -201,6 +213,17 @@ func provision() error {
 	}
 	if len(strings.TrimSpace(string(data))) == 0 || len(data) > 4096 {
 		return errors.New("existing token is empty or too long")
+	}
+	if err := reporting.Initialize(filepath.Join(winagent.DataDir(), "center.json"), reporting.DefaultCenterURL); err != nil {
+		return err
+	}
+	_, pendingErr := os.Stat(filepath.Join(winagent.DataDir(), "network-default.pending"))
+	if fresh || pendingErr == nil {
+		script := `$ErrorActionPreference='Stop'; if (-not (Get-NetFirewallRule -Name 'SMA-Agent-Inbound' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name 'SMA-Agent-Inbound' -DisplayName 'SMA Agent inbound' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9108 -RemoteAddress LocalSubnet -Profile Any -Program '` + strings.ReplaceAll(filepath.Join(filepath.Dir(os.Args[0]), "sma.exe"), "'", "''") + `' | Out-Null }`
+		if out, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput(); err != nil {
+			return fmt.Errorf("configure SMA firewall: %w: %s", err, out)
+		}
+		os.Remove(filepath.Join(winagent.DataDir(), "network-default.pending"))
 	}
 	return securefile.Protect(winagent.ConfigPath(), false)
 }

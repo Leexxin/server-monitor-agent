@@ -47,12 +47,13 @@ namespace SmaManager {
             string executable=Path.Combine(directory,"sma-gui.exe");
             File.Copy(Application.ExecutablePath,executable);
             File.Copy(Application.ExecutablePath+".config",executable+".config");
+            File.Copy(Path.Combine(AgentClient.Root,"upgrade-sma.ps1"),Path.Combine(directory,"upgrade-sma.ps1"));
             File.Copy(Path.Combine(AgentClient.Root,"uninstall-sma.ps1"),Path.Combine(directory,"uninstall-sma.ps1"));
             var info=new ProcessStartInfo(executable,"--maintenance "+AgentClient.Quote(action)+" "+AgentClient.Quote(package)+" "+Process.GetCurrentProcess().Id){UseShellExecute=true,WorkingDirectory=directory};
             Process.Start(info);
         }
         public static Form Window(string action,string package,int parent){
-            var form=new Form {Text=action=="upgrade"?"SMA 升级":"SMA 卸载",ClientSize=new Size(620,320),StartPosition=FormStartPosition.CenterScreen,Font=new Font("Microsoft YaHei UI",10),BackColor=Color.White,AutoScaleMode=AutoScaleMode.Dpi};
+            var form=new Form {Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=(action=="upgrade"||action=="online-upgrade")?"SMA 升级":"SMA 卸载",ClientSize=new Size(620,320),StartPosition=FormStartPosition.CenterScreen,Font=new Font("Microsoft YaHei UI",10),BackColor=Color.White,AutoScaleMode=AutoScaleMode.Dpi};
             var title=new Label{Text="正在处理，请稍候…",Dock=DockStyle.Top,Height=65,Padding=new Padding(24,20,24,0),Font=new Font(form.Font.FontFamily,17,FontStyle.Bold)};
             var details=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,BorderStyle=BorderStyle.None,BackColor=Color.White,ScrollBars=ScrollBars.Vertical};
             var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(24,8,24,8)};body.Controls.Add(details);
@@ -70,7 +71,9 @@ namespace SmaManager {
                     int code=await Task.Run(()=>{
                         try{using(var p=Process.GetProcessById(parent)){if(!p.WaitForExit(20000))throw new InvalidOperationException("原管理窗口未退出，请关闭后重试。");}}catch(ArgumentException){}
                         ProcessStartInfo info;
-                        if(action=="upgrade"){
+                        if(action=="online-upgrade"){
+                            info=new ProcessStartInfo(AgentClient.PowerShell,"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "+AgentClient.Quote(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"upgrade-sma.ps1"))+" -LogPath "+AgentClient.Quote(log));
+                        }else if(action=="upgrade"){
                             VerifyMsi(package);
                             info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"msiexec.exe"),"/i "+AgentClient.Quote(package)+" /qn /norestart /L*v "+AgentClient.Quote(log));
                         }else if(action=="uninstall"||action=="purge"){
@@ -86,9 +89,9 @@ namespace SmaManager {
                         }
                     });
                     if(code!=0&&code!=3010)throw new InvalidOperationException("安装器返回错误代码 "+code+"。\r\n"+messages.Substring(0,Math.Min(messages.Length,4000))+"\r\n请查看维护目录中的日志。");
-                    title.Text=action=="upgrade"?"升级完成":"卸载完成";
-                    details.Text=(action=="upgrade"?"配置与 Token 已保留。请打开新版 SMA 管理中心检查状态。":action=="purge"?"程序与默认配置、Token、运行日志已清除。":"程序已卸载。配置、Token 和运行日志已保留，重装时可继续使用。")+"\r\n"+(code==3010?"Windows 要求重启，请在方便时手动重启。\r\n":"")+"维护目录："+AppDomain.CurrentDomain.BaseDirectory+"\r\n卸载的详细日志位于管理员临时目录 sma-uninstall-*.log。";
-                    if(action=="upgrade"){
+                    title.Text=action=="online-upgrade"?"在线操作完成":action=="upgrade"?"升级完成":"卸载完成";
+                    details.Text=((action=="upgrade"||action=="online-upgrade")?"配置与 Token 已保留。请打开新版 SMA 管理中心检查状态。":action=="purge"?"程序与默认配置、Token、运行日志已清除。":"程序已卸载。配置、Token 和运行日志已保留，重装时可继续使用。")+"\r\n"+(code==3010?"Windows 要求重启，请在方便时手动重启。\r\n":"")+messages+"\r\n维护目录："+AppDomain.CurrentDomain.BaseDirectory+"\r\n卸载的详细日志位于管理员临时目录 sma-uninstall-*.log。";
+                    if(action=="upgrade"||action=="online-upgrade"){
                         var open=new Button{Text="打开 SMA 管理中心",AutoSize=true,Height=35};
                         open.Click+=delegate{try{Process.Start(Path.Combine(AgentClient.Root,"sma-gui.exe"));form.Close();}catch(Exception e){MessageBox.Show(form,e.Message);}};buttons.Controls.Add(open);
                     }

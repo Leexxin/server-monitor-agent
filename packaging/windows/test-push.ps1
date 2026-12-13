@@ -42,8 +42,8 @@ try {
     $saved = Join-Path $data 'center.json'
     if (-not (Get-Acl -LiteralPath $saved).AreAccessRulesProtected) { throw 'Center configuration must have protected ACLs.' }
     $local = Get-Content -Raw -LiteralPath (Join-Path $data 'config.json') | ConvertFrom-Json
-    if ($local.listenAddress -ne '127.0.0.1:9108') { throw 'Push must not require a remote listener.' }
-    Write-Host 'PASS: Windows MSI + protected sidecar + automatic native metrics push; loopback listener retained.'
+    if ($local.listenAddress -ne '0.0.0.0:9108') { throw 'Fresh installation must enable authenticated remote access.' }
+    Write-Host 'PASS: Windows MSI + protected sidecar + automatic native metrics push; authenticated remote listener enabled.'
 } finally {
     Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     $ctl = Join-Path $env:ProgramFiles 'SMA/sma-ctl.exe'

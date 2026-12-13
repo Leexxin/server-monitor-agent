@@ -120,13 +120,65 @@ new_token() {
     chown sma:sma "$token_tmp" || return 1
     mv "$token_tmp" "$token_file"
 }
+# Only called for a fresh managed identity; upgrades never widen existing policy.
+prepare_network() {
+    case "$listen" in 127.*|\[::1\]:*) return 0 ;; esac
+    port=${listen##*:}
+    case "$port" in ''|*[!0-9]*) fail 'Invalid firewall port'; return 1 ;; esac
+    networks=$({ printf '%s\n' 192.168.33.124; if command -v ip >/dev/null 2>&1; then ip -o -4 route show scope link 2>/dev/null | awk '$1 ~ /^[0-9]+\./ {print $1}'; fi; } | sort -u)
+    rule_file="$SMA_ROOT/config/network-rules"
+    if command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; then
+        profile=/etc/ufw/applications.d/sma-agent-managed
+        if [ -e "$profile" ] && ! grep -q '^# Managed by SMA$' "$profile"; then fail 'Existing SMA firewall profile is not managed by SMA'; return 1; fi
+        if [ ! -e "$profile" ]; then
+            mkdir -p /etc/ufw/applications.d
+            printf '# Managed by SMA\n[SMA-Agent-Managed]\ntitle=SMA Agent\ndescription=Authenticated SMA LAN access\nports=%s/tcp\n' "$port" > "$profile"
+            chmod 0644 "$profile"
+        fi
+        grep -Fxq "ports=$port/tcp" "$profile" || { fail 'SMA firewall profile port differs; check policy before continuing'; return 1; }
+        for network in $networks; do
+            case "$network" in *[!0-9./]*|'') continue ;; esac
+            ufw allow from "$network" to any app SMA-Agent-Managed >/dev/null
+            printf 'ufw|%s|%s\n' "$port" "$network" >> "$rule_file"
+        done
+    elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        for network in $networks; do
+            case "$network" in *[!0-9./]*|'') continue ;; esac
+            rule="rule family=ipv4 source address=$network port port=$port protocol=tcp accept"
+            if firewall-cmd --query-rich-rule="$rule" >/dev/null 2>&1 || firewall-cmd --permanent --query-rich-rule="$rule" >/dev/null 2>&1; then continue; fi
+            firewall-cmd --add-rich-rule="$rule" >/dev/null
+            firewall-cmd --permanent --add-rich-rule="$rule" >/dev/null
+            printf 'firewalld|%s|%s\n' "$port" "$network" >> "$rule_file"
+        done
+    fi
+    if [ -f "$rule_file" ]; then chmod 0600 "$rule_file"; fi
+}
+remove_network() {
+    rule_file="$SMA_ROOT/config/network-rules"
+    [ -f "$rule_file" ] || return 0
+    while IFS='|' read -r kind port network; do
+        case "$network:$port" in *[!0-9./:]*) continue ;; esac
+        if [ "$kind" = ufw ] && command -v ufw >/dev/null 2>&1 && grep -q '^# Managed by SMA$' /etc/ufw/applications.d/sma-agent-managed 2>/dev/null; then
+            ufw --force delete allow from "$network" to any app SMA-Agent-Managed >/dev/null 2>&1 || true
+        elif [ "$kind" = firewalld ] && command -v firewall-cmd >/dev/null 2>&1; then
+            rule="rule family=ipv4 source address=$network port port=$port protocol=tcp accept"
+            firewall-cmd --remove-rich-rule="$rule" >/dev/null 2>&1 || true
+            firewall-cmd --permanent --remove-rich-rule="$rule" >/dev/null 2>&1 || true
+        fi
+    done < "$rule_file"
+    if grep -q '^# Managed by SMA$' /etc/ufw/applications.d/sma-agent-managed 2>/dev/null; then rm -f /etc/ufw/applications.d/sma-agent-managed; fi
+    rm -f "$rule_file"
+}
 ensure_token() {
+    fresh_identity=0
     load_config || return 1
     token_file=${token_file:-$SMA_ROOT/config/token}
     safe_token_path || return 1
     if [ ! -s "$token_file" ]; then
         [ "$token_file" = "$SMA_ROOT/config/token" ] || { fail '自定义 Token 文件不存在或为空，请恢复该文件。'; return 1; }
         new_token || return 1
+        fresh_identity=1
+        : > "$SMA_ROOT/config/network-default.pending"
         printf '已生成本机独立 Bearer Token。\n'
     fi
     # The agent rejects group/other access and runs as the sma user.
@@ -136,6 +188,7 @@ ensure_token() {
     [ "$size" -le 4096 ] && [ -n "$(tr -d '[:space:]' < "$token_file")" ] \
         || { fail 'Token 文件为空或超过 4096 字节。'; return 1; }
     set_option --web.auth-token-file "$token_file" || return 1
+    if [ "$fresh_identity" -eq 1 ] || [ -f "$SMA_ROOT/config/network-default.pending" ]; then prepare_network || return 1; rm -f "$SMA_ROOT/config/network-default.pending"; fi
     printf '鉴权已配置。Token 文件：%s（权限 0600，属主 sma）\n' "$token_file"
 }
 manager() {
@@ -264,6 +317,7 @@ uninstall() {
         cp -pR "$SMA_ROOT/config" "$config_backup/config"
         printf '配置备份：%s/config\n' "$config_backup"
     fi
+    remove_network
     service_action stop || { fail '停止失败，卸载已中止。'; return 1; }
     service_action disable || { fail '关闭开机自启失败，卸载已中止。'; return 1; }
     if command -v dpkg-query >/dev/null 2>&1 && [ "$(dpkg-query -W -f='${db:Status-Status}' server-monitor-agent 2>/dev/null || true)" = installed ]; then
@@ -351,6 +405,7 @@ main() {
             ;;
         # Installer calls this before its own restart/verification.
         prepare-auth) ensure_token ;;
+        remove-network) remove_network ;;
         upgrade) upgrade "$@" ;;
         uninstall) uninstall "$@" ;;
         *) help; return 2 ;;

@@ -167,3 +167,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## 安装后主动上报
 
 新版安装脚本可从同目录 `sma-center.json` 或 `-CenterConfigPath` 加载每机配置，安装后自动推送至中心通知。默认本机监听可保留。见 [主动上报中心](../center-push.md)。
+
+## 新版安装、在线升级和后台图标（开发分支）
+
+新安装默认 `0.0.0.0:9108`，仍强制 Bearer Token。MSI 创建仅允许 LocalSubnet 的 SMA 入站规则；可在“连接与 Token”改为指定中心 IP/CIDR 或仅本机。已有配置在升级时保留，不强行改变管理员原监听策略。
+
+安装后自动生成设备身份并向默认中心 `http://192.168.33.124:8080` 上报；由中心通知选择接入。现有上报配置优先保留，可继续通过保护侧边配置指定其他中心。查看中心接入说明见 [主动上报](../center-push.md)。
+
+“服务与维护”增加“在线检查并升级”，从配置的中心读取已发布 Windows 版本，下载后验证长度、SHA-256、MSI 产品身份和版本，再交由 Windows Installer 升级，保留配置、Token 及设备身份。校验或下载失败时不启动安装器，不自动降级。未发布的开发候选不冒充最新正式附件。CLI：
+
+```powershell
+& "$env:ProgramFiles\SMA\sma-ctl.exe" upgrade --check
+& "$env:ProgramFiles\SMA\sma-ctl.exe" upgrade
+```
+
+命令将操作交给保护目录中的独立进程后退出，以免占用待更新程序；返回的日志路径用于查看最终结果。图形界面显示独立升级进度及结果。MSI 失败以安装器日志排障；安装器原生回退与“升级成功后再检查配置保持”是不同阶段，不保证覆盖任意断电/磁盘损坏。需要重启时仅提示，不自动重启。
+
+管理程序和快捷方式使用统一图标。点“关闭”默认收起到系统托盘，双击图标可恢复；托盘菜单可退出管理界面，监控服务仍独立运行。升级/卸载时管理窗口会真正退出，避免阻挡文件替换。不要在 CMD 直接粘贴 PowerShell 语句；CMD 可先执行 `powershell -NoProfile`。

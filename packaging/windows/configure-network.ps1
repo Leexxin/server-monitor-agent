@@ -24,6 +24,7 @@ $addresses = @($Sources -split ',' | ForEach-Object {$_.Trim()} | Where-Object {
 if ($localOnly) { $addresses = @() }
 if (-not $localOnly -and $addresses.Count -eq 0) { throw 'Specify the SMA Center IP address or a restricted CIDR for remote access.' }
 foreach ($address in $addresses) {
+    if ($address -eq 'LocalSubnet') { continue }
     $parts = $address.Split('/'); $remoteIP = $null
     if ($parts.Count -gt 2 -or -not [Net.IPAddress]::TryParse($parts[0],[ref]$remoteIP)) { throw "Invalid allowed source: $address" }
     if ($parts.Count -eq 2) {

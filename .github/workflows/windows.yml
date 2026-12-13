@@ -1,7 +1,7 @@
 name: Windows
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/agent-auto-enrollment-20261212]
   push:
     tags: ['windows-v*']
   workflow_dispatch:
@@ -54,6 +54,15 @@ jobs:
         env:
           SMA_RUN_WINDOWS_INSTALL_TESTS: '1'
         run: ./packaging/windows/test-push.ps1 -MsiPath (Resolve-Path dist/windows/*.msi).Path
+      - name: Verify default remote access, enrollment and online upgrade
+        shell: powershell
+        env:
+          SMA_RUN_WINDOWS_INSTALL_TESTS: '1'
+        run: |
+          $target = (Resolve-Path dist/windows/*.msi).Path
+          ./scripts/build-windows.ps1 -Version '0.3.2-rc.2' -MsiVersion '0.3.2' -Revision '${{ github.sha }}' -OutputDirectory (Join-Path $env:RUNNER_TEMP 'sma-upgrade-baseline')
+          $baseline = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'sma-upgrade-baseline') -Filter *.msi).FullName
+          ./packaging/windows/test-managed-windows.ps1 -BaselineMsi $baseline -NewMsi $target
       - name: Upload GUI rendering evidence
         if: always()
         uses: actions/upload-artifact@v4

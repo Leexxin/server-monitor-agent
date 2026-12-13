@@ -80,3 +80,52 @@ func TestStoppedContextDoesNotReport(t *testing.T) {
 	cancel()
 	New("dev").Run(ctx, "missing", nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
+
+func TestInitializePreservesIdentityAndSupportsAutomaticEnrollment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "center.json")
+	if err := Initialize(path, "http://192.0.2.124:8080"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ReadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.AutoEnroll || len(first.EnrollmentToken) != 43 || first.CenterURL != "http://192.0.2.124:8080" {
+		t.Fatal("incomplete install identity")
+	}
+	if err = Initialize(path, "http://192.0.2.125:8080"); err != nil {
+		t.Fatal(err)
+	}
+	second, err := ReadConfig(path)
+	if err != nil || second != first {
+		t.Fatal("reinstall replaced identity", err)
+	}
+	disabled := filepath.Join(t.TempDir(), "off.json")
+	if err = Initialize(disabled, "off"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(disabled); !os.IsNotExist(err) {
+		t.Fatal("disabled enrollment created a key")
+	}
+	invalid := filepath.Join(t.TempDir(), "bad.json")
+	if err = Initialize(invalid, "http://center.invalid/path"); err == nil {
+		t.Fatal("invalid center accepted")
+	}
+	if _, err = os.Stat(invalid); !os.IsNotExist(err) {
+		t.Fatal("failed init left invalid config")
+	}
+}
+
+func TestAutomaticEnrollmentUsesDiscoveryEndpoint(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/agent-discovery" {
+			t.Error("not an automatic discovery request")
+		}
+		io.WriteString(w, `{"state":"pending","nextReportSeconds":30}`)
+	}))
+	defer server.Close()
+	_, err := New("v-test").Send(context.Background(), Config{CenterURL: server.URL, EnrollmentToken: strings.Repeat("x", 43), AutoEnroll: true}, model.Snapshot{})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

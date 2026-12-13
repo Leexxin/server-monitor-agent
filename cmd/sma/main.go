@@ -49,6 +49,9 @@ func run(rootCtx context.Context, started func()) (result error) {
 		logger.Error("invalid configuration", "error", err)
 		return err
 	}
+	if cfg.InitCenter {
+		return reporting.Initialize(cfg.CenterConfigFile, cfg.CenterURL)
+	}
 	service := snapshot.New(collector.Enabled(cfg), cfg.CollectorTimeout, cfg.CacheTTL)
 	detectors := []discovery.Detector{discovery.ProcessDetector{ProcPath: cfg.ProcPath}}
 	scriptDetectors, err := discovery.LoadScriptDetectors(cfg.DiscoveryScriptDir)

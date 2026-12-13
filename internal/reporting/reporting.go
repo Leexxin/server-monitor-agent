@@ -4,6 +4,8 @@ package reporting
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -19,7 +22,10 @@ import (
 	"sma/internal/securefile"
 )
 
+const DefaultCenterURL = "http://192.168.33.124:8080"
+
 type Config struct {
+	AutoEnroll      bool   `json:"autoEnroll,omitempty"`
 	CenterURL       string `json:"centerUrl"`
 	EnrollmentToken string `json:"enrollmentToken"`
 	AgentURL        string `json:"agentUrl,omitempty"`
@@ -70,7 +76,7 @@ func (r *Reporter) Send(ctx context.Context, c Config, s model.Snapshot) (time.D
 	if err != nil || len(body) > 1_000_000 {
 		return 0, errors.New("snapshot encoding failed")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.CenterURL+"/api/agent-reports", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.CenterURL+reportPath(c), bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("invalid report endpoint")
 	}
@@ -139,4 +145,68 @@ func (r *Reporter) Run(ctx context.Context, path string, source Source, logger *
 		case <-timer.C:
 		}
 	}
+}
+
+func reportPath(c Config) string {
+	if c.AutoEnroll {
+		return "/api/agent-discovery"
+	}
+	return "/api/agent-reports"
+}
+
+// Initialize is called during installation, before the service starts. Never replaces
+// an existing identity; upgrades and reinstallations retain their approval and key.
+func Initialize(path, centerURL string) error {
+	if _, err := os.Stat(path); err == nil {
+		_, err = ReadConfig(path)
+		return err
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if centerURL == "off" {
+		return nil
+	}
+	var key [32]byte
+	if _, err := rand.Read(key[:]); err != nil {
+		return err
+	}
+	c := Config{CenterURL: centerURL, EnrollmentToken: base64.RawURLEncoding.EncodeToString(key[:]), AutoEnroll: true}
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// Windows installation creates this directory with SYSTEM/Administrators-only ACL.
+	if err := securefile.Protect(path, false); err != nil {
+		f.Close()
+		os.Remove(path)
+		return err
+	}
+	ok := false
+	defer func() {
+		f.Close()
+		if !ok {
+			os.Remove(path)
+		}
+	}()
+	if _, err = f.Write(append(data, '\n')); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	if _, err = ReadConfig(path); err != nil {
+		return err
+	}
+	ok = true
+	return nil
 }
