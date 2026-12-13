@@ -72,3 +72,7 @@
 
 - Fresh managed installs enable authenticated remote listening and create a per-device reporting identity; reinstallations preserve existing configuration.
 - Windows adds a branded application/shortcut/tray icon, close-to-tray background operation, and GUI/CLI online upgrades through the configured center with package identity/hash checks.
+
+## 未发布：服务器信息维度与资产对账
+
+v1 可选增加系统名称/版本、内核或构建号、系统身份摘要、可读 SMBIOS UUID 和网卡 MAC/IP。不提升 Agent 权限，原指标和认证保持兼容。来宾容量与虚拟化分配容量明确区分；尚未发布或声明全平台部署。
