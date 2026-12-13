@@ -28,6 +28,7 @@
           </Component>
           <Component Id="Gui" Guid="59D882F2-041C-4E7D-9138-CFD53FE0E45F" Win64="yes">
             <File Id="GuiExe" Source="$(var.Payload)\sma-gui.exe" KeyPath="yes">
+              <Shortcut Id="GuiDesktop" Directory="DesktopFolder" Name="SMA 管理中心" Icon="SmaIcon.ico" IconIndex="0" Advertise="yes" WorkingDirectory="INSTALLDIR" />
               <Shortcut Id="GuiStartMenu" Directory="SmaMenu" Name="SMA 管理中心" Icon="SmaIcon.ico" IconIndex="0" Advertise="yes" WorkingDirectory="INSTALLDIR" />
             </File>
             <RemoveFolder Id="RemoveSmaMenu" Directory="SmaMenu" On="uninstall" />
@@ -38,6 +39,7 @@
           </Component>
         </Directory>
       </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
       <Directory Id="ProgramMenuFolder"><Directory Id="SmaMenu" Name="SMA" /></Directory>
     </Directory>
     <CustomAction Id="Provision" FileKey="CtlExe" ExeCommand="provision" Execute="deferred" Impersonate="no" Return="check" />

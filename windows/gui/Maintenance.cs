@@ -53,7 +53,7 @@ namespace SmaManager {
             Process.Start(info);
         }
         public static Form Window(string action,string package,int parent){
-            var form=new Form {Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=(action=="upgrade"||action=="online-upgrade")?"SMA 升级":"SMA 卸载",ClientSize=new Size(620,320),StartPosition=FormStartPosition.CenterScreen,Font=new Font("Microsoft YaHei UI",10),BackColor=Color.White,AutoScaleMode=AutoScaleMode.Dpi};
+            var form=new Form {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=(action=="upgrade"||action=="online-upgrade")?"SMA 升级":"SMA 卸载",ClientSize=new Size(620,320),StartPosition=FormStartPosition.CenterScreen,Font=new Font("Microsoft YaHei UI",10),BackColor=Color.White,AutoScaleMode=AutoScaleMode.Dpi};
             var title=new Label{Text="正在处理，请稍候…",Dock=DockStyle.Top,Height=65,Padding=new Padding(24,20,24,0),Font=new Font(form.Font.FontFamily,17,FontStyle.Bold)};
             var details=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,BorderStyle=BorderStyle.None,BackColor=Color.White,ScrollBars=ScrollBars.Vertical};
             var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(24,8,24,8)};body.Controls.Add(details);

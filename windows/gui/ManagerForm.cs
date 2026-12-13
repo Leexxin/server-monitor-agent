@@ -31,7 +31,7 @@ namespace SmaManager {
         public string TestDirectory;
 
         public ManagerForm() {
-            Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Text="SMA 管理中心"; Name="SmaManager"; Font=new Font("Microsoft YaHei UI",9F);
             ForeColor=Ink; BackColor=Color.White; StartPosition=FormStartPosition.CenterScreen;
             AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
@@ -67,11 +67,11 @@ namespace SmaManager {
             var trayMenu=new ContextMenuStrip();
             trayMenu.Items.Add("打开 SMA 管理中心",null,delegate{ShowFromTray();});
             trayMenu.Items.Add("退出管理界面（监控继续运行）",null,delegate{if(!busy){allowExit=true;Close();}});
-            tray.Icon=Icon;tray.Text="SMA 监控运行中";tray.ContextMenuStrip=trayMenu;
+            tray.Icon=Icon;tray.Text="SMA 管理中心";tray.ContextMenuStrip=trayMenu;
             tray.Visible=TestDirectory==null;tray.DoubleClick+=delegate{ShowFromTray();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e) {
                 if(busy){e.Cancel=true;footer.Text="当前操作仍在进行，请等待结果后关闭窗口。";return;}
-                if(!allowExit&&TestDirectory==null&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();tray.Visible=true;if(!trayHintShown){tray.ShowBalloonTip(2500,"SMA 已收起到托盘","监控继续在后台运行。双击图标打开管理中心。",ToolTipIcon.Info);trayHintShown=true;}}
+                if(!allowExit&&TestDirectory==null&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideToken();ClearOwnedClipboard();Hide();tray.Visible=true;if(!trayHintShown){tray.ShowBalloonTip(2500,"SMA 已收起到托盘","监控继续在后台运行。双击图标打开管理中心。",ToolTipIcon.Info);trayHintShown=true;}}
             };
             FormClosed+=delegate { tray.Visible=false;tray.Dispose(); refresh.Stop(); privacy.Stop(); ClearOwnedClipboard(); HideToken(); };
         }
@@ -173,7 +173,7 @@ namespace SmaManager {
             Func<Task> apply=async delegate {
                 var next=await Task.Run(()=>AgentClient.Status());
                 if(IsDisposed||Disposing||(automatic&&(busy||epoch!=operationEpoch)))return;
-                last=next; currentListen=last.Listen;
+                last=next; currentListen=last.Listen;tray.Text="SMA · "+last.State;
                 state.Text="● "+last.State;state.ForeColor=last.State=="运行中"&&last.Error.Length==0?Accent:Color.FromArgb(160,82,15);
                 meta.Text="版本 "+last.Version+"    开机自启："+last.Startup+"    检查于 "+DateTime.Now.ToString("HH:mm:ss");
                 startup.Text=last.Startup=="已启用"?"关闭开机自启":"启用开机自启";
