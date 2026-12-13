@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, codex/agent-auto-enrollment-20261212]
+    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212]
   pull_request:
-    branches: [main, codex/agent-auto-enrollment-20261212]
+    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212]
 
 permissions:
   contents: read

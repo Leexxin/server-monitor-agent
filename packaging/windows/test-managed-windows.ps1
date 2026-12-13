@@ -75,7 +75,7 @@ try {
     if($LASTEXITCODE -ne 0 -or $started -notmatch 'Result log: ([^\r\n]+)'){throw 'CLI upgrade worker did not start.'}
     $log=$Matches[1].Trim()
     for($i=0;$i -lt 180;$i++){
-        if((Test-Path -LiteralPath $log) -and (Get-Content -Raw -LiteralPath $log) -match 'Upgrade complete:'){break}
+        if((Test-Path -LiteralPath $log) -and (Get-Content -Raw -LiteralPath $log) -match 'Upgrade complete:|FAILED'){break}
         Start-Sleep -Seconds 1
     }
     if((Get-ItemProperty 'HKLM:\Software\SMA').Version -ne '0.3.3-rc.1' -or (Get-Service SMA).Status -ne 'Running'){if(Test-Path $log){Get-Content $log};throw 'Online MSI upgrade did not complete.'}

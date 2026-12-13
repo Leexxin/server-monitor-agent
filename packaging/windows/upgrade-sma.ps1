@@ -35,7 +35,7 @@ try {
         $database=$installer.OpenDatabase($package,0)
         function Read-Msi([string]$Name) {
             $view=$null;$record=$null
-            try { $view=$database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property``='$Name'");$view.Execute();$record=$view.Fetch();return $record.StringData(1) }
+            try { $view=$database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property``='$Name'");[void]$view.Execute();$record=$view.Fetch();return [string]$record.StringData(1) }
             finally { if ($record) {[void][Runtime.InteropServices.Marshal]::ReleaseComObject($record)};if ($view) {[void][Runtime.InteropServices.Marshal]::ReleaseComObject($view)} }
         }
         if ((Read-Msi 'UpgradeCode') -ne '{48D2A5BA-96F0-4457-98A0-CBE35CE7247C}' -or (Read-Msi 'ProductName') -ne 'SMA' -or [Version](Read-Msi 'ProductVersion') -ne $targetVersion) { throw 'The downloaded MSI identity or version does not match SMA.' }
@@ -55,6 +55,6 @@ try {
     Write-Step ('Upgrade complete: '+$installed.Version+'. Configuration, report identity and token preserved.')
     Remove-Item -LiteralPath $package -Force
 } catch {
-    Write-Step ('FAILED: '+$_.Exception.Message)
+    Write-Step ('FAILED at line '+$_.InvocationInfo.ScriptLineNumber+': '+$_.Exception.Message)
     exit 1
 }
