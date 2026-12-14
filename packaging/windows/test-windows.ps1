@@ -71,7 +71,7 @@ if ($Lifecycle) {
         for($i=0;$i -lt 80;$i++){
             $resident.Refresh();if($resident.HasExited){throw 'Closing GUI exited instead of minimizing to tray.'}
             if($resident.MainWindowHandle -eq 0){break}
-            [void][SmaGuiMessages]::SendMessage($resident.MainWindowHandle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero)
+            [void][SmaGuiMessages]::SendMessage($resident.MainWindowHandle,0x0112,[IntPtr]0xF060,[IntPtr]::Zero)
             Start-Sleep -Milliseconds 250
         }
         $resident.Refresh();if($resident.MainWindowHandle -ne 0){throw 'Close-to-tray did not hide the window.'}

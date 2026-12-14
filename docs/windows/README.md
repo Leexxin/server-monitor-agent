@@ -192,3 +192,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 中心的一键安装显式传入 MSI 属性 `SMA_ENABLE_REMOTE=1`，可将旧版本的回环监听切换为远程；已经指定远程网卡地址时保留该地址与端口，防火墙已有来源限制不放宽。单独普通包升级与在线升级保留旧网络配置，在线升级显式传 `SMA_ENABLE_REMOTE=0`。也可在管理员 PowerShell 执行 `sma-ctl.exe remote enable`；切换失败会尝试恢复原监听。
 
 同一用户会话仅保留一个管理界面实例；从桌面或开始菜单再次打开会恢复托盘中的原窗口，不产生多个后台图标。开机自启指监控服务；管理界面仍按需打开。
+
+自动化托盘验收通过 `WM_SYSCOMMAND/SC_CLOSE` 模拟窗口关闭按钮，并核对进程仍驻留、重新打开恢复原窗口；直接发送旧式 `WM_CLOSE` 会被 WinForms 识别为另一种关闭原因，不能代替此交互。
