@@ -98,6 +98,7 @@ fi
 chown root:root "$install_root" "$install_root/bin" "$install_root/bin/sma"
 chown root:sma "$install_root/config" "$install_root/config/sma.env"
 
+"$install_root/bin/sma" --center.init-config
 if [ -f "$install_root/config/center.json" ]; then
     chown sma:sma "$install_root/config/center.json"
     chmod 0600 "$install_root/config/center.json"

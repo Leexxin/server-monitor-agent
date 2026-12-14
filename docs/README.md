@@ -30,3 +30,6 @@
 - [安装后主动上报中心](center-push.md)：逐机配置、通知确认、Linux/Windows 安装、时效与重试。
 
 - [Windows v0.3.2-rc.1 开发候选](releases/windows-v0.3.2-rc.1.md)。
+
+- [Linux v0.2.10 受管理安装](releases/v0.2.10.md)。
+- [Windows v0.3.3-rc.1 远程访问、在线升级及托盘](releases/windows-v0.3.3-rc.1.md)。

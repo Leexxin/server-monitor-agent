@@ -206,6 +206,18 @@ legacy_deb_installed() {
     dpkg-query -L sma 2>/dev/null | grep -Fxq /opt/sma/bin/sma
 }
 
+if [ -n "${SMA_CENTER_CONFIG_SOURCE:-}" ]; then
+    [ -f "$SMA_CENTER_CONFIG_SOURCE" ] || fatal 'Center configuration file not found.'
+    mkdir -p /opt/sma/config
+    chmod 0750 /opt/sma/config
+    if id sma >/dev/null 2>&1; then chown root:sma /opt/sma/config; fi
+    center_stage=$(mktemp /opt/sma/config/.center.XXXXXX)
+    cat "$SMA_CENTER_CONFIG_SOURCE" > "$center_stage"
+    chmod 0600 "$center_stage"
+    if id sma >/dev/null 2>&1; then chown sma:sma "$center_stage"; fi
+    mv "$center_stage" /opt/sma/config/center.json
+fi
+
 log "Detected: OS=${os_id:-unknown} arch=$machine package=$package_kind service=$service_manager installed=${installed:-none} target=$version"
 if [ "$same_version" -eq 1 ] && [ "$FORCE" -eq 0 ]; then
     log "SMA $version is already installed; checking autostart and service status."
@@ -252,14 +264,7 @@ if [ ! -e /usr/local/bin/sma-ctl ] && [ ! -L /usr/local/bin/sma-ctl ]; then
 elif [ "$(readlink /usr/local/bin/sma-ctl 2>/dev/null || true)" != /opt/sma/bin/sma-ctl ]; then
     log 'Existing /usr/local/bin/sma-ctl was preserved; use /opt/sma/bin/sma-ctl.'
 fi
-if [ -n "${SMA_CENTER_CONFIG_SOURCE:-}" ]; then
-    [ -f "$SMA_CENTER_CONFIG_SOURCE" ] || fatal 'Center configuration file not found.'
-    center_stage=$(mktemp /opt/sma/config/.center.XXXXXX)
-    cat "$SMA_CENTER_CONFIG_SOURCE" > "$center_stage"
-    chmod 0600 "$center_stage"
-    chown sma:sma "$center_stage"
-    mv "$center_stage" /opt/sma/config/center.json
-fi
+
 run_logged /opt/sma/bin/sma-ctl prepare-auth
 
 case "$service_manager" in

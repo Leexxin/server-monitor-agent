@@ -1,7 +1,7 @@
 name: Windows
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212]
   push:
     tags: ['windows-v*']
   workflow_dispatch:
@@ -13,6 +13,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-2022
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -36,6 +37,40 @@ jobs:
       - name: Build Windows MSI and verification ZIP
         shell: powershell
         run: ./scripts/build-windows.ps1 -Revision '${{ github.sha }}'
+      - name: Check out center command renderer
+        uses: actions/checkout@v4
+        with:
+          repository: Leexxin/sma-center
+          ref: codex/agent-managed-install-20261213
+          path: center-command-source
+          persist-credentials: false
+      - name: Set up Node for actual installation command rendering
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify center-generated command in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $script = Join-Path $env:RUNNER_TEMP 'sma-generated-install.ps1'
+          node center-command-source/tests/fixtures/render-windows-install-command.mjs $script
+          if ($LASTEXITCODE -ne 0) { throw 'Command rendering failed' }
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
+          $previousTemp=$env:TEMP
+          try {
+            $env:TEMP=Join-Path $env:RUNNER_TEMP 'sma install command with spaces'
+            New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script
+            if ($LASTEXITCODE -ne 0) { throw 'Generated installation command failed' }
+            if ((Get-Service SMA).Status -ne 'Running') { throw 'Published MSI service is not running' }
+            $null=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9108/readyz' -TimeoutSec 10
+            Write-Host 'PASS: production-generated command parsed and installed the exact published 0.3.1 MSI using Windows PowerShell 5.1 and a temp path with spaces.'
+          } finally {
+            $env:TEMP=$previousTemp
+            $uninstall=Join-Path $env:ProgramFiles 'SMA/uninstall-sma.ps1'
+            if (Test-Path -LiteralPath $uninstall) { & $uninstall -Purge -Yes }
+          }
       - name: Verify MSI lifecycle on disposable Windows runner
         shell: powershell
         env:
@@ -54,6 +89,15 @@ jobs:
         env:
           SMA_RUN_WINDOWS_INSTALL_TESTS: '1'
         run: ./packaging/windows/test-push.ps1 -MsiPath (Resolve-Path dist/windows/*.msi).Path
+      - name: Verify default remote access, enrollment and online upgrade
+        shell: powershell
+        env:
+          SMA_RUN_WINDOWS_INSTALL_TESTS: '1'
+        run: |
+          $target = (Resolve-Path dist/windows/*.msi).Path
+          ./scripts/build-windows.ps1 -Version '0.3.2-rc.2' -MsiVersion '0.3.2' -Revision '${{ github.sha }}' -OutputDirectory (Join-Path $env:RUNNER_TEMP 'sma-upgrade-baseline')
+          $baseline = (Get-ChildItem (Join-Path $env:RUNNER_TEMP 'sma-upgrade-baseline') -Filter *.msi).FullName
+          ./packaging/windows/test-managed-windows.ps1 -BaselineMsi $baseline -NewMsi $target
       - name: Upload GUI rendering evidence
         if: always()
         uses: actions/upload-artifact@v4

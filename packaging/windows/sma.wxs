@@ -9,6 +9,9 @@
     <Property Id="SMA_NET_RELEASE"><RegistrySearch Id="FrameworkRelease" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes" /></Property>
     <Condition Message="SMA 管理界面需要 .NET Framework 4.7.2 或更新版本。请先启用或安装此 Windows 组件。">Installed OR SMA_NET_RELEASE &gt;= "#461808"</Condition>
     <Property Id="MsiLogging" Value="voicewarmupx" />
+    <Icon Id="SmaIcon.ico" SourceFile="$(var.Payload)\sma.ico" />
+    <Property Id="ARPPRODUCTICON" Value="SmaIcon.ico" />
+    <Property Id="SMA_ENABLE_REMOTE" Value="0" Secure="yes" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPHELPLINK" Value="https://github.com/Leexxin/server-monitor-agent" />
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -26,7 +29,8 @@
           </Component>
           <Component Id="Gui" Guid="59D882F2-041C-4E7D-9138-CFD53FE0E45F" Win64="yes">
             <File Id="GuiExe" Source="$(var.Payload)\sma-gui.exe" KeyPath="yes">
-              <Shortcut Id="GuiStartMenu" Directory="SmaMenu" Name="SMA 管理中心" Advertise="yes" WorkingDirectory="INSTALLDIR" />
+              <Shortcut Id="GuiDesktop" Directory="DesktopFolder" Name="SMA 管理中心" Icon="SmaIcon.ico" IconIndex="0" Advertise="yes" WorkingDirectory="INSTALLDIR" />
+              <Shortcut Id="GuiStartMenu" Directory="SmaMenu" Name="SMA 管理中心" Icon="SmaIcon.ico" IconIndex="0" Advertise="yes" WorkingDirectory="INSTALLDIR" />
             </File>
             <RemoveFolder Id="RemoveSmaMenu" Directory="SmaMenu" On="uninstall" />
           </Component>
@@ -36,11 +40,14 @@
           </Component>
         </Directory>
       </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
       <Directory Id="ProgramMenuFolder"><Directory Id="SmaMenu" Name="SMA" /></Directory>
     </Directory>
     <CustomAction Id="Provision" FileKey="CtlExe" ExeCommand="provision" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="EnableManagedRemote" FileKey="CtlExe" ExeCommand="remote enable" Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
       <Custom Action="Provision" After="InstallFiles">NOT REMOVE~="ALL"</Custom>
+      <Custom Action="EnableManagedRemote" After="StartServices">NOT REMOVE~="ALL" AND SMA_ENABLE_REMOTE=1</Custom>
     </InstallExecuteSequence>
     <Feature Id="Complete" Title="SMA" Level="1">
       <ComponentRef Id="Agent" /><ComponentRef Id="Management" /><ComponentRef Id="Registration" /><ComponentRef Id="Gui" />

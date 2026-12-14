@@ -32,6 +32,9 @@ while [ ! -s "$test_dir/port" ]; do
 done
 port=$(cat "$test_dir/port")
 # Simulate the old SMA DEB identity and verify one-command migration keeps the Token.
+# Multi-arch packaging leaves the shared staging directory at the final arch.
+# This legacy fixture is installed on amd64 and must contain its matching ELF.
+cp "$project_dir/dist/stage/amd64/sma" "$project_dir/dist/stage/package/sma"
 NFPM_NAME=sma NFPM_ARCH=amd64 NFPM_VERSION="$version" NFPM_RELEASE=1 \
     "${NFPM_BIN:-nfpm}" package --config "$project_dir/packaging/nfpm.yaml" --packager deb \
     --target "$test_dir/legacy-sma.deb"

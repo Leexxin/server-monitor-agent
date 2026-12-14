@@ -58,3 +58,9 @@ sudo env SMA_CENTER_CONFIG_SOURCE=/protected/path/sma-center.json sh install-sma
 - 中心必须先完成 TOTP 绑定才能接收；上报凭据仅能发送该设备快照，不能批准接入或调用管理 API。
 
 JSON API、Prometheus、旧中心拉取、服务发现、既有配置和 Token 的行为不变。新主机主动上报的通知目前只覆盖主机，不把服务发现结果冒充已接入数据库/中间件监控。
+
+## 新安装自动登记（开发分支）
+
+新安装为每台设备生成独立的受保护身份，默认中心 `http://192.168.33.124:8080`，发送到 `/api/agent-discovery`。无需事先手工签发配置；新机器仍先进入中心通知，确认后才生成卡片。Linux 安装阶段用 `sma --center.init-config` 初始化；可用 `SMA_CENTER_URL` 指定中心或 `off` 禁用首次初始化。Windows MSI 的 provision 阶段自动初始化 `%ProgramData%\SMA\center.json`。已有配置、Token 和中心身份保持，不会被重装覆盖。自动配置中的 `autoEnroll:true` 与手工签发方式兼容。
+
+中心须显式启用 `SMA_CENTER_AGENT_AUTO_ENROLLMENT=true`，默认关闭新设备自登记。关闭后已登记身份仍可上报。新设备按来源限速，待确认最多 100 台；未确认不会建立监控资产。忽略不是永久撤销；撤销仍用中心管理 CLI。凭据只保存于本机受保护文件，中心保存摘要。HTTP 地址仅适用于可信内网，其他网络使用 HTTPS。

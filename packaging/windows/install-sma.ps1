@@ -47,7 +47,8 @@ try {
     }
     foreach ($source in $AllowedSource) {
         # Firewall accepts IPv4/IPv6 addresses and CIDRs; no Any/Internet shorthand.
-        $parts = $source.Split('/')
+        if ($source -eq 'LocalSubnet') { continue }
+    $parts = $source.Split('/')
         $parsed = $null
         if ($parts.Count -gt 2 -or -not [Net.IPAddress]::TryParse($parts[0],[ref]$parsed)) { throw "Invalid AllowedSource: $source" }
         if ($parts.Count -eq 2) {
@@ -56,31 +57,23 @@ try {
             if (-not [int]::TryParse($parts[1],[ref]$prefix) -or $prefix -lt 1 -or $prefix -gt $max) { throw "Invalid CIDR: $source" }
         }
     }
-    $installed = Get-ItemProperty 'HKLM:\Software\SMA' -ErrorAction SilentlyContinue
-    Write-Step ('Current version: ' + $(if ($installed) {$installed.Version} else {'not installed'}))
-    Write-Step "Installing package: $(Split-Path -Leaf $MsiPath)"
-    $msiLog = "$installLog.msi.log"
-    $process = Start-Process msiexec.exe -ArgumentList @('/i',('"{0}"' -f $MsiPath),'/qn','/norestart','/L*v',('"{0}"' -f $msiLog)) -Wait -PassThru
-    if ($process.ExitCode -notin @(0,3010)) { throw "MSI failed with code $($process.ExitCode). Details: $msiLog" }
-    if ($process.ExitCode -eq 3010) { Write-Step 'Windows requests a reboot; no automatic reboot was performed.' }
-    if ($ListenAddress) { Invoke-Ctl -Arguments @('config','listen',$ListenAddress) }
-    if ($AllowedSource) {
-        $config = Get-Content -Raw -LiteralPath (Join-Path $data 'config.json') | ConvertFrom-Json
-        $port = [int]($config.listenAddress -replace '^.*:', '')
-        $ruleName = 'SMA-Agent-Inbound'
-        if (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue) {
-            Set-NetFirewallRule -Name $ruleName -Enabled True -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -RemoteAddress $AllowedSource -Program (Join-Path $env:ProgramFiles 'SMA/sma.exe') -Profile Any | Out-Null
-        } else {
-            New-NetFirewallRule -Name $ruleName -DisplayName 'SMA Agent inbound' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -RemoteAddress $AllowedSource -Program (Join-Path $env:ProgramFiles 'SMA/sma.exe') -Profile Any | Out-Null
-        }
-        Write-Step "Firewall configured for specified sources, TCP $port."
-    }
     # A protected per-device sidecar is separate from the public MSI and its logs.
     if (-not $CenterConfigPath) {
         $sidecar = Join-Path $PSScriptRoot 'sma-center.json'
         if (Test-Path -LiteralPath $sidecar) { $CenterConfigPath = $sidecar }
     }
     if ($CenterConfigPath) {
+        if (-not (Test-Path -LiteralPath $data)) {
+            New-Item -ItemType Directory -Path $data | Out-Null
+            $directoryAcl=New-Object Security.AccessControl.DirectorySecurity
+            $directoryAcl.SetAccessRuleProtection($true,$false)
+            foreach ($sid in @('S-1-5-18','S-1-5-32-544')) {
+                $identityRef=New-Object Security.Principal.SecurityIdentifier($sid)
+                $rule=New-Object Security.AccessControl.FileSystemAccessRule($identityRef,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+                $directoryAcl.AddAccessRule($rule)
+            }
+            Set-Acl -LiteralPath $data -AclObject $directoryAcl
+        }
         $raw = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $CenterConfigPath).Path)
         $pushConfig = $raw | ConvertFrom-Json
         $centerUri = [Uri]$pushConfig.centerUrl
@@ -101,6 +94,25 @@ try {
             Move-Item -LiteralPath $stage -Destination $target -Force
         } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force } }
         Write-Step 'Center push configured. Check the center notifications after installation.'
+    }
+    $installed = Get-ItemProperty 'HKLM:\Software\SMA' -ErrorAction SilentlyContinue
+    Write-Step ('Current version: ' + $(if ($installed) {$installed.Version} else {'not installed'}))
+    Write-Step "Installing package: $(Split-Path -Leaf $MsiPath)"
+    $msiLog = "$installLog.msi.log"
+    $process = Start-Process msiexec.exe -ArgumentList @('/i',('"{0}"' -f $MsiPath),'/qn','/norestart','/L*v',('"{0}"' -f $msiLog)) -Wait -PassThru
+    if ($process.ExitCode -notin @(0,3010)) { throw "MSI failed with code $($process.ExitCode). Details: $msiLog" }
+    if ($process.ExitCode -eq 3010) { Write-Step 'Windows requests a reboot; no automatic reboot was performed.' }
+    if ($ListenAddress) { Invoke-Ctl -Arguments @('config','listen',$ListenAddress) }
+    if ($AllowedSource) {
+        $config = Get-Content -Raw -LiteralPath (Join-Path $data 'config.json') | ConvertFrom-Json
+        $port = [int]($config.listenAddress -replace '^.*:', '')
+        $ruleName = 'SMA-Agent-Inbound'
+        if (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue) {
+            Set-NetFirewallRule -Name $ruleName -Enabled True -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -RemoteAddress $AllowedSource -Program (Join-Path $env:ProgramFiles 'SMA/sma.exe') -Profile Any | Out-Null
+        } else {
+            New-NetFirewallRule -Name $ruleName -DisplayName 'SMA Agent inbound' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -RemoteAddress $AllowedSource -Program (Join-Path $env:ProgramFiles 'SMA/sma.exe') -Profile Any | Out-Null
+        }
+        Write-Step "Firewall configured for specified sources, TCP $port."
     }
     Invoke-Ctl -Arguments @('enable')
     Invoke-Ctl -Arguments @('doctor')

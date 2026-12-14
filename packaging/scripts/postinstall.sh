@@ -38,6 +38,7 @@ chown root:sma /opt/sma/config /opt/sma/config/sma.env
 chmod 0750 /opt/sma/config
 chmod 0640 /opt/sma/config/sma.env
 
+/opt/sma/bin/sma --center.init-config
 if [ -f /opt/sma/config/center.json ]; then
     chown sma:sma /opt/sma/config/center.json
     chmod 0600 /opt/sma/config/center.json

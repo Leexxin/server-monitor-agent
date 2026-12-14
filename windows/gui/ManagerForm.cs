@@ -19,6 +19,8 @@ namespace SmaManager {
         readonly ComboBox host = new ComboBox();
         readonly Button startup = new Button();
         readonly ProgressBar progress = new ProgressBar { Dock=DockStyle.Bottom, Height=4, Visible=false, Style=ProgressBarStyle.Marquee };
+        readonly NotifyIcon tray = new NotifyIcon();
+        bool allowExit, trayHintShown;
         readonly Timer refresh = new Timer { Interval=4000 }, privacy = new Timer { Interval=1000 };
         bool busy, loadedConfig, refreshing;
         int operationEpoch;
@@ -29,6 +31,7 @@ namespace SmaManager {
         public string TestDirectory;
 
         public ManagerForm() {
+            Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Text="SMA 管理中心"; Name="SmaManager"; Font=new Font("Microsoft YaHei UI",9F);
             ForeColor=Ink; BackColor=Color.White; StartPosition=FormStartPosition.CenterScreen;
             AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
@@ -42,7 +45,7 @@ namespace SmaManager {
             meta.AutoSize=true; meta.Location=new Point(170,65); meta.ForeColor=Muted; top.Controls.Add(meta);
             banner.Dock=DockStyle.Top; banner.Height=54; banner.Padding=new Padding(24,12,24,6); banner.BackColor=Color.FromArgb(255,248,225); banner.Text="正在检查安装结果与服务状态…";
             var bottom=new Panel { Dock=DockStyle.Bottom,Height=46,Padding=new Padding(20,10,20,4) };
-            footer.Dock=DockStyle.Fill; footer.ForeColor=Muted; footer.Text="关闭此窗口后，SMA 服务仍在后台运行。"; bottom.Controls.Add(footer);
+            footer.Dock=DockStyle.Fill; footer.ForeColor=Muted; footer.Text="关闭窗口收起到托盘，监控服务不受影响。"; bottom.Controls.Add(footer);
             BuildOverview(); BuildConnection(); BuildMaintenance(); BuildDiagnostics();
             tabs.SelectedIndexChanged+=async delegate { if(TestDirectory==null&&tabs.SelectedIndex==3&&!busy&&output.TextLength==0)await Diagnose(); };
             Controls.Add(tabs); Controls.Add(banner); Controls.Add(top); Controls.Add(progress); Controls.Add(bottom);
@@ -61,9 +64,20 @@ namespace SmaManager {
                     Directory.CreateDirectory(TestDirectory);File.WriteAllText(Path.Combine(TestDirectory,"gui-fatal.txt"),AgentClient.Redact(error.ToString()));Environment.ExitCode=1;busy=false;Close();
                 }
             };
-            FormClosing+=delegate(object sender,FormClosingEventArgs e) { if(busy) { e.Cancel=true; footer.Text="当前操作仍在进行，请等待结果后关闭窗口。"; } };
-            FormClosed+=delegate { refresh.Stop(); privacy.Stop(); ClearOwnedClipboard(); HideToken(); };
+            var trayMenu=new ContextMenuStrip();
+            trayMenu.Items.Add("打开 SMA 管理中心",null,delegate{ShowFromTray();});
+            trayMenu.Items.Add("退出管理界面（不停止服务）",null,delegate{if(!busy){allowExit=true;Close();}});
+            tray.Icon=Icon;tray.Text="SMA 管理中心";tray.ContextMenuStrip=trayMenu;
+            tray.Visible=TestDirectory==null;tray.DoubleClick+=delegate{ShowFromTray();};
+            FormClosing+=delegate(object sender,FormClosingEventArgs e) {
+                if(busy){e.Cancel=true;footer.Text="当前操作仍在进行，请等待结果后关闭窗口。";return;}
+                if(!allowExit&&TestDirectory==null&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideToken();ClearOwnedClipboard();Hide();tray.Visible=true;if(!trayHintShown){tray.ShowBalloonTip(2500,"SMA 已收起到托盘","监控继续在后台运行。双击图标打开管理中心。",ToolTipIcon.Info);trayHintShown=true;}}
+            };
+            FormClosed+=delegate { tray.Visible=false;tray.Dispose(); refresh.Stop(); privacy.Stop(); ClearOwnedClipboard(); HideToken(); };
         }
+        public void RestoreFromTray(){ShowFromTray();}
+        void ShowFromTray(){Show();WindowState=FormWindowState.Normal;Activate();}
+        void ExitForMaintenance(){allowExit=true;Close();}
         TableLayoutPanel Page(string title) {
             var page=new TabPage(title) { BackColor=Color.White,Padding=new Padding(20),AutoScroll=true };
             var stack=new TableLayoutPanel { Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,Padding=new Padding(0,2,0,12) };
@@ -95,7 +109,7 @@ namespace SmaManager {
             cards.Controls.Add(Card("CPU 使用率",cpu,"两次累计采样计算"),0,0);cards.Controls.Add(Card("内存使用率",memory,"物理内存"),1,0);cards.Controls.Add(Card("系统盘使用率",disk,"Windows 系统卷"),2,0);
             Add(page,cards,130); facts.ForeColor=Muted; Add(page,facts,48);
             Add(page,new Label {Text="接入 sma-center",Font=new Font(Font,FontStyle.Bold)},26);
-            Add(page,Note("1. 选择调用方能够访问的本机 IP。  2. 复制 Agent URL。  3. 到“连接与 Token”复制凭据。"),32);
+            Add(page,Note("新安装自动上报中心，请在中心“通知”确认接入。以下地址与 Token 可用于手工对接。"),32);
             host.DropDownStyle=ComboBoxStyle.DropDownList;host.Width=210; host.AccessibleName="用于对接的本机 IP";
             host.SelectedIndexChanged+=delegate { UpdateUrl(); };
             Add(page,Actions(host,Button("刷新本机 IP",delegate { LoadAddresses(); return Task.FromResult(0); })),48);
@@ -127,7 +141,7 @@ namespace SmaManager {
             startup.Text="检查开机自启"; startup.AutoSize=true;startup.MinimumSize=new Size(160,36); startup.Click+=async delegate {await Service(last!=null&&last.Startup=="已启用"?"disable":"enable");}; Add(page,Actions(startup),52);
             Add(page,Note("服务独立于管理界面运行。关闭本窗口不影响采集，也不需要保持用户登录。"),48);
             Add(page,new Label {Text="升级与卸载",Font=new Font(Font.FontFamily,14,FontStyle.Bold)},40);
-            Add(page,Actions(Button("选择新版 MSI 升级…",Upgrade),Button("卸载 SMA…",delegate {return Uninstall(false);}),Button("卸载并清除数据…",delegate {return Uninstall(true);})),54);
+            Add(page,Actions(Button("在线检查并升级…",OnlineUpgrade,true),Button("选择新版 MSI 升级…",Upgrade),Button("卸载 SMA…",delegate {return Uninstall(false);}),Button("卸载并清除数据…",delegate {return Uninstall(true);})),54);
             Add(page,Note("升级保留配置与 Token。默认卸载保留数据；“清除数据”会永久删除默认配置、Token 和运行日志。维护开始后本窗口会关闭，并显示独立进度和结果窗口。"),68);
             Add(page,Actions(Button("打开安装目录",delegate {OpenFolder(AgentClient.Root);return Task.FromResult(0);}),Button("打开数据目录",delegate {OpenFolder(AgentClient.Data);return Task.FromResult(0);}),Button("查看操作指南",Help)),52);
             Add(page,Note("首次安装由 MSI 完成。若界面提示未安装，请先运行正式 MSI。Server Core 无桌面时继续使用 sma-ctl 和安装脚本。"),54);
@@ -160,7 +174,7 @@ namespace SmaManager {
             Func<Task> apply=async delegate {
                 var next=await Task.Run(()=>AgentClient.Status());
                 if(IsDisposed||Disposing||(automatic&&(busy||epoch!=operationEpoch)))return;
-                last=next; currentListen=last.Listen;
+                last=next; currentListen=last.Listen;tray.Text="SMA · "+last.State;
                 state.Text="● "+last.State;state.ForeColor=last.State=="运行中"&&last.Error.Length==0?Accent:Color.FromArgb(160,82,15);
                 meta.Text="版本 "+last.Version+"    开机自启："+last.Startup+"    检查于 "+DateTime.Now.ToString("HH:mm:ss");
                 startup.Text=last.Startup=="已启用"?"关闭开机自启":"启用开机自启";
@@ -169,7 +183,7 @@ namespace SmaManager {
                 if(last.Error.Length>0){banner.Text="需要处理："+last.Error;cpu.Text=memory.Text=disk.Text="—";return;}
                 if(last.State!="运行中"){banner.Text="服务尚未运行，请到“服务与维护”启动服务。";cpu.Text=memory.Text=disk.Text="—";previousTotal=-1;return;}
                 bool local=last.Listen.StartsWith("127.")||last.Listen.StartsWith("[::1]");
-                banner.Text=local?"本机检测通过。当前仅允许本机访问；远程接入请打开“连接与 Token”。":"本机服务和鉴权正常。将 Agent URL 与 Token 填入 sma-center 完成接入。";
+                banner.Text=local?"本机检测通过。当前仅允许本机访问；远程接入请打开“连接与 Token”。":"本机服务和鉴权正常。已开启远程访问。安装身份自动上报到中心，请在中心“通知”确认接入。";
                 if(last.Snapshot==null)return;
                 var s=last.Snapshot;var c=AgentClient.Object(AgentClient.Get(s,"cpu"));
                 double total=0,idle=0;
@@ -223,8 +237,9 @@ namespace SmaManager {
         async Task Diagnose(){await Work("正在生成诊断报告…",async delegate{output.Text=await Task.Run(()=>AgentClient.Diagnostics());});}
         async Task Export(){await Diagnose();using(var dialog=new SaveFileDialog {Filter="文本报告 (*.txt)|*.txt",FileName="sma-diagnostics-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".txt"}){if(dialog.ShowDialog(this)==DialogResult.OK){try{File.WriteAllText(dialog.FileName,AgentClient.Redact(output.Text),new UTF8Encoding(true));footer.Text="诊断报告已导出。";}catch(Exception e){Error(e);}}}}
         Task Help(){using(var dialog=new Form {Text="SMA 操作指南",Size=new Size(850,650),StartPosition=FormStartPosition.CenterParent}){var text=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Font=Font};string path=Path.Combine(AgentClient.Root,@"docs\windows\README.md");text.Text=File.Exists(path)?File.ReadAllText(path):"请查看安装包中的 docs/windows/README.md。";dialog.Controls.Add(text);dialog.ShowDialog(this);}return Task.FromResult(0);}
-        Task Upgrade(){using(var dialog=new OpenFileDialog{Filter="SMA 安装包 (*.msi)|*.msi",CheckFileExists=true}){if(dialog.ShowDialog(this)!=DialogResult.OK)return Task.FromResult(0);try{string version=Maintenance.VerifyMsi(dialog.FileName);if(Confirm("将使用选中的 SMA MSI 更新到 "+version+"。配置与 Token 将保留。\r\n升级期间采集会短暂停止，继续？")){Maintenance.Launch("upgrade",dialog.FileName);Close();}}catch(Exception e){Error(e);}}return Task.FromResult(0);}
-        Task Uninstall(bool purge){if(Confirm(purge?"永久删除默认配置、Token 和运行日志，并卸载 SMA？此操作不能撤销，请先备份。":"卸载 SMA 服务和程序？配置、Token 和运行日志将保留。")){try{Maintenance.Launch(purge?"purge":"uninstall","");Close();}catch(Exception e){Error(e);}}return Task.FromResult(0);}
+        Task OnlineUpgrade(){if(Confirm("将从已配置的 sma-center 查询 Windows 新版本，校验下载包后升级。配置和 Token 保留，升级期间采集会短暂停止。继续？")){Maintenance.Launch("online-upgrade","");ExitForMaintenance();}return Task.FromResult(0);}
+        Task Upgrade(){using(var dialog=new OpenFileDialog{Filter="SMA 安装包 (*.msi)|*.msi",CheckFileExists=true}){if(dialog.ShowDialog(this)!=DialogResult.OK)return Task.FromResult(0);try{string version=Maintenance.VerifyMsi(dialog.FileName);if(Confirm("将使用选中的 SMA MSI 更新到 "+version+"。配置与 Token 将保留。\r\n升级期间采集会短暂停止，继续？")){Maintenance.Launch("upgrade",dialog.FileName);ExitForMaintenance();}}catch(Exception e){Error(e);}}return Task.FromResult(0);}
+        Task Uninstall(bool purge){if(Confirm(purge?"永久删除默认配置、Token 和运行日志，并卸载 SMA？此操作不能撤销，请先备份。":"卸载 SMA 服务和程序？配置、Token 和运行日志将保留。")){try{Maintenance.Launch(purge?"purge":"uninstall","");ExitForMaintenance();}catch(Exception e){Error(e);}}return Task.FromResult(0);}
         bool Confirm(string message){return MessageBox.Show(this,message,"请确认",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
         void OpenFolder(string path){try{if(!Directory.Exists(path))throw new DirectoryNotFoundException("目录尚不存在："+path);System.Diagnostics.Process.Start("explorer.exe",AgentClient.Quote(path));}catch(Exception e){Error(e);}}
         void Error(Exception e){string text=AgentClient.Redact(e.Message);output.Text=text;banner.Text="操作未完成："+text;footer.Text="请到日志与诊断查看详情。";MessageBox.Show(this,text,"操作未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);}
@@ -250,7 +265,10 @@ namespace SmaManager {
                     if(i==3)await Diagnose();
                     using(var bitmap=new Bitmap(Width,Height)){DrawToBitmap(bitmap,new Rectangle(0,0,Width,Height));bitmap.Save(Path.Combine(TestDirectory,"gui-"+i+".png"));}
                 }
-                File.WriteAllText(Path.Combine(TestDirectory,"gui-result.txt"),"PASS: native GUI, authenticated snapshot, hidden token, redaction, all four sections rendered.\r\n"+meta.Text,Encoding.UTF8);
+                string testDirectory=TestDirectory;TestDirectory=null;trayHintShown=true;busy=false;
+                try{Close();if(IsDisposed||Visible||!tray.Visible)throw new Exception("Closing must hide to the tray");ShowFromTray();if(!Visible||Icon==null)throw new Exception("Tray restore or icon failed");}
+                finally{TestDirectory=testDirectory;}
+                File.WriteAllText(Path.Combine(TestDirectory,"gui-result.txt"),"PASS: native GUI, authenticated snapshot, hidden token, redaction, all four sections rendered; icon and close-to-tray restore verified.\r\n"+meta.Text,Encoding.UTF8);
                 Environment.ExitCode=0;
             }catch(Exception e){Directory.CreateDirectory(TestDirectory);File.WriteAllText(Path.Combine(TestDirectory,"gui-result.txt"),AgentClient.Redact(e.ToString()));Environment.ExitCode=1;}
             finally{busy=false;Close();}

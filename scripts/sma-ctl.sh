@@ -15,6 +15,7 @@ SMA 管理工具（修改操作请以 root 身份执行；系统提供 sudo 时�
   start | stop | restart      启动、停止、重启
   enable | disable            开启、关闭开机自启（不改变当前运行状态）
   logs [行数]                 查看服务日志，默认 100 行
+  remote enable               开启带鉴权的远程访问与限定来源的防火墙
   config show                 查看有效监听地址和 Token 文件位置
   config listen IP:端口       修改监听地址并重启，失败时恢复配置
   token ensure                补齐鉴权配置；保留已有 Token，并重启
@@ -120,13 +121,65 @@ new_token() {
     chown sma:sma "$token_tmp" || return 1
     mv "$token_tmp" "$token_file"
 }
+# Only called for a fresh managed identity; upgrades never widen existing policy.
+prepare_network() {
+    case "$listen" in 127.*|\[::1\]:*) return 0 ;; esac
+    port=${listen##*:}
+    case "$port" in ''|*[!0-9]*) fail 'Invalid firewall port'; return 1 ;; esac
+    networks=$({ printf '%s\n' 192.168.33.124; if command -v ip >/dev/null 2>&1; then ip -o -4 route show scope link 2>/dev/null | awk '$1 ~ /^[0-9]+\./ {split($1,a,".");if(a[1]==10||(a[1]==192&&a[2]==168)||(a[1]==172&&a[2]>=16&&a[2]<=31))print $1}'; fi; } | sort -u)
+    rule_file="$SMA_ROOT/config/network-rules"
+    if command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; then
+        profile=/etc/ufw/applications.d/sma-agent-managed
+        if [ -e "$profile" ] && ! grep -q '^# Managed by SMA$' "$profile"; then fail 'Existing SMA firewall profile is not managed by SMA'; return 1; fi
+        if [ ! -e "$profile" ]; then
+            mkdir -p /etc/ufw/applications.d
+            printf '# Managed by SMA\n[SMA-Agent-Managed]\ntitle=SMA Agent\ndescription=Authenticated SMA LAN access\nports=%s/tcp\n' "$port" > "$profile"
+            chmod 0644 "$profile"
+        fi
+        grep -Fxq "ports=$port/tcp" "$profile" || { fail 'SMA firewall profile port differs; check policy before continuing'; return 1; }
+        for network in $networks; do
+            case "$network" in *[!0-9./]*|'') continue ;; esac
+            ufw allow from "$network" to any app SMA-Agent-Managed >/dev/null
+            printf 'ufw|%s|%s\n' "$port" "$network" >> "$rule_file"
+        done
+    elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        for network in $networks; do
+            case "$network" in *[!0-9./]*|'') continue ;; esac
+            rule="rule family=ipv4 source address=$network port port=$port protocol=tcp accept"
+            if firewall-cmd --query-rich-rule="$rule" >/dev/null 2>&1 || firewall-cmd --permanent --query-rich-rule="$rule" >/dev/null 2>&1; then continue; fi
+            firewall-cmd --add-rich-rule="$rule" >/dev/null
+            firewall-cmd --permanent --add-rich-rule="$rule" >/dev/null
+            printf 'firewalld|%s|%s\n' "$port" "$network" >> "$rule_file"
+        done
+    fi
+    if [ -f "$rule_file" ]; then chmod 0600 "$rule_file"; fi
+}
+remove_network() {
+    rule_file="$SMA_ROOT/config/network-rules"
+    [ -f "$rule_file" ] || return 0
+    while IFS='|' read -r kind port network; do
+        case "$network:$port" in *[!0-9./:]*) continue ;; esac
+        if [ "$kind" = ufw ] && command -v ufw >/dev/null 2>&1 && grep -q '^# Managed by SMA$' /etc/ufw/applications.d/sma-agent-managed 2>/dev/null; then
+            ufw --force delete allow from "$network" to any app SMA-Agent-Managed >/dev/null 2>&1 || true
+        elif [ "$kind" = firewalld ] && command -v firewall-cmd >/dev/null 2>&1; then
+            rule="rule family=ipv4 source address=$network port port=$port protocol=tcp accept"
+            firewall-cmd --remove-rich-rule="$rule" >/dev/null 2>&1 || true
+            firewall-cmd --permanent --remove-rich-rule="$rule" >/dev/null 2>&1 || true
+        fi
+    done < "$rule_file"
+    if grep -q '^# Managed by SMA$' /etc/ufw/applications.d/sma-agent-managed 2>/dev/null; then rm -f /etc/ufw/applications.d/sma-agent-managed; fi
+    rm -f "$rule_file"
+}
 ensure_token() {
+    fresh_identity=0
     load_config || return 1
     token_file=${token_file:-$SMA_ROOT/config/token}
     safe_token_path || return 1
     if [ ! -s "$token_file" ]; then
         [ "$token_file" = "$SMA_ROOT/config/token" ] || { fail '自定义 Token 文件不存在或为空，请恢复该文件。'; return 1; }
         new_token || return 1
+        fresh_identity=1
+        : > "$SMA_ROOT/config/network-default.pending"
         printf '已生成本机独立 Bearer Token。\n'
     fi
     # The agent rejects group/other access and runs as the sma user.
@@ -136,6 +189,7 @@ ensure_token() {
     [ "$size" -le 4096 ] && [ -n "$(tr -d '[:space:]' < "$token_file")" ] \
         || { fail 'Token 文件为空或超过 4096 字节。'; return 1; }
     set_option --web.auth-token-file "$token_file" || return 1
+    if [ "$fresh_identity" -eq 1 ] || [ -f "$SMA_ROOT/config/network-default.pending" ]; then prepare_network || return 1; rm -f "$SMA_ROOT/config/network-default.pending"; fi
     printf '鉴权已配置。Token 文件：%s（权限 0600，属主 sma）\n' "$token_file"
 }
 manager() {
@@ -264,6 +318,7 @@ uninstall() {
         cp -pR "$SMA_ROOT/config" "$config_backup/config"
         printf '配置备份：%s/config\n' "$config_backup"
     fi
+    remove_network
     service_action stop || { fail '停止失败，卸载已中止。'; return 1; }
     service_action disable || { fail '关闭开机自启失败，卸载已中止。'; return 1; }
     if command -v dpkg-query >/dev/null 2>&1 && [ "$(dpkg-query -W -f='${db:Status-Status}' server-monitor-agent 2>/dev/null || true)" = installed ]; then
@@ -334,6 +389,16 @@ main() {
             elif [ -f /var/log/sma.log ]; then tail -n "$lines" /var/log/sma.log;
             else fail '旧版 OpenRC 服务未配置日志文件；请检查系统日志或升级安装包。'; return 1; fi
             ;;
+        remote)
+            [ "$#" -eq 1 ] && [ "$1" = enable ] || { fail 'Usage: remote enable'; return 2; }
+            load_config
+            remote_previous_listen=$listen
+            remote_port=${listen##*:}
+            case "$listen" in 127.*|\[::1\]:*) set_listen "0.0.0.0:$remote_port" || return 1 ;; esac
+            load_config
+            if ! prepare_network; then set_listen "$remote_previous_listen" || true; fail 'Remote firewall setup failed; previous listener restore attempted'; return 1; fi
+            printf '已开启带鉴权的远程访问；仅增加 LAN/中心来源的 SMA 规则。\n'
+            ;;
         config)
             case "${1:-show}" in
                 show) show_config ;;
@@ -351,6 +416,7 @@ main() {
             ;;
         # Installer calls this before its own restart/verification.
         prepare-auth) ensure_token ;;
+        remove-network) remove_network ;;
         upgrade) upgrade "$@" ;;
         uninstall) uninstall "$@" ;;
         *) help; return 2 ;;

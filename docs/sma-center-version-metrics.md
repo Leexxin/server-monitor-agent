@@ -158,3 +158,7 @@ function coreCard(current: Snapshot, previous?: Snapshot) {
 5. 在 Linux 和 Windows 各核对一次根盘匹配、缺失字段、部分采集错误；不要把 Windows 不支持的占位 0 展示为 0%。
 
 发布/部署说明：本文件随源码维护。已发布的 v0.2.8 制品没有包含本文件；只有后续按项目流程发布的新安装包才会将它安装到 `/opt/sma/docs/`。本文件的增补不改变 Agent API 行为，也不要求仅为了阅读文档升级 SMA。
+
+## 资产信息扩展
+
+新增可选系统版本、身份摘要、网卡 MAC/IP，见 API 对接文档。分配 CPU/内存/磁盘来自虚拟化平台，不以 SMA 来宾可见值冒充；当前版本缺失新增字段时保持未知。

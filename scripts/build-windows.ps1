@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Version = '0.3.2-rc.1', [string]$MsiVersion = '0.3.2', [string]$Revision = 'unknown')
+param([string]$Version = '0.3.3-rc.1', [string]$MsiVersion = '0.3.3', [string]$Revision = 'unknown', [string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = Split-Path -Parent $PSScriptRoot
@@ -19,8 +19,9 @@ try {
     }
     $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     $guiSources = @(Get-ChildItem (Join-Path $project 'windows/gui') -Filter '*.cs' | ForEach-Object FullName)
-    & $csc /nologo /utf8output /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32manifest:windows/gui/app.manifest "/out:$payload/sma-gui.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll @guiSources
+    & $csc /nologo /utf8output /codepage:65001 /target:winexe /platform:x64 /optimize+ /win32manifest:windows/gui/app.manifest /win32icon:windows/assets/sma.ico "/out:$payload/sma-gui.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.ServiceProcess.dll /reference:System.Web.Extensions.dll @guiSources
     if ($LASTEXITCODE -ne 0) { throw 'GUI compilation failed' }
+    Copy-Item windows/assets/sma.ico $payload
     Copy-Item windows/gui/app.config "$payload/sma-gui.exe.config"
     Copy-Item -Recurse -Force docs $payload
     Copy-Item README.md,CHANGELOG.md $payload
@@ -40,7 +41,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'WiX harvest failed' }
     & "$wixBin/candle.exe" -nologo -arch x64 -ext WixUtilExtension -ext WixUIExtension "-dPayload=$payload" "-dSupport=$support" "-dMsiVersion=$MsiVersion" "-dDisplayVersion=$Version" -out "$stage/" packaging/windows/sma.wxs packaging/windows/ui.wxs "$stage/support.wxs"
     if ($LASTEXITCODE -ne 0) { throw 'WiX compile failed' }
-    $out = Join-Path $project 'dist/windows'
+    $out = if ($OutputDirectory) { [IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $project 'dist/windows' }
     New-Item -ItemType Directory -Force $out | Out-Null
     $msi = Join-Path $out "sma_${Version}_windows_amd64.msi"
     & "$wixBin/light.exe" -nologo -ext WixUtilExtension -ext WixUIExtension -cultures:zh-cn -out $msi "$stage/sma.wixobj" "$stage/ui.wixobj" "$stage/support.wixobj"
