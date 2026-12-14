@@ -33,3 +33,5 @@
 
 - [Linux v0.2.10 受管理安装](releases/v0.2.10.md)。
 - [Windows v0.3.3-rc.1 远程访问、在线升级及托盘](releases/windows-v0.3.3-rc.1.md)。
+
+- [Linux 中心下发更新](managed-linux-updates.md)

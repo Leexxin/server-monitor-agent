@@ -14,6 +14,24 @@ license: Proprietary
 umask: 0o022
 
 contents:
+  - src: dist/stage/package/sma-update-worker
+    dst: /opt/sma/bin/sma-update-worker
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: docs/managed-linux-updates.md
+    dst: /opt/sma/docs/managed-linux-updates.md
+    file_info:
+      mode: 0644
+      owner: root
+      group: root
+  - src: packaging/systemd/sma-update-worker.service
+    dst: /usr/lib/systemd/system/sma-update-worker.service
+    packager: deb
+  - src: packaging/systemd/sma-update-worker.timer
+    dst: /usr/lib/systemd/system/sma-update-worker.timer
+    packager: deb
   - src: docs/releases/windows-v0.3.2-rc.1.md
     dst: /opt/sma/docs/releases/windows-v0.3.2-rc.1.md
     file_info:

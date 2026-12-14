@@ -228,3 +228,7 @@ curl --fail \
 新安装的受管理包默认监听 `0.0.0.0:9108`，由安装器生成并配置 Bearer Token；重装/升级保留原有监听、Token 和中心身份。裸二进制仍默认回环，避免在未配置鉴权时暴露服务。新安装同时初始化主动上报身份，默认中心与变更方式见 [主动上报](center-push.md)。新安装检测到活动 UFW/firewalld 时，仅为本机 LAN 子网和默认中心地址添加 SMA 规则；不启停防火墙，不清空既有策略，卸载仅移除记录为 SMA 新建的规则。升级不扩展管理员已有策略。其他 nftables/iptables 自定义策略或云平台安全组仍需允许授权来源。
 
 从中心一键安装 Linux v0.2.10 起会显式调用 `sudo /opt/sma/bin/sma-ctl remote enable`，将旧回环配置切换为远程，同时保留已指定远程网卡地址及端口。直接系统包升级仍保留原配置。
+
+## 中心按节点更新（Linux）
+
+Debian/Ubuntu 的签名任务、首次初始化、进度日志与失败处理见 [Linux 中心下发更新](managed-linux-updates.md)。此能力不改变 Windows 安装与升级流程。

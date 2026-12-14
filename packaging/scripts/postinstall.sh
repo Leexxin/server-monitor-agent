@@ -58,6 +58,9 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
         rm -f /etc/init.d/sma
     fi
     systemctl daemon-reload
+    if [ -f /etc/sma/update-policy.json ] && [ -f /usr/lib/systemd/system/sma-update-worker.timer ]; then
+        systemctl enable --now sma-update-worker.timer >/dev/null 2>&1 || true
+    fi
     systemctl enable sma.service >/dev/null 2>&1 || true
     systemctl restart sma.service >/dev/null 2>&1 || echo "sma installed but could not be started; inspect: systemctl status sma" >&2
 elif command -v rc-update >/dev/null 2>&1; then

@@ -17,6 +17,7 @@ esac
 if [ -x /opt/sma/bin/sma-ctl ]; then /opt/sma/bin/sma-ctl remove-network || true; fi
 
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl disable --now sma-update-worker.timer sma-update-worker.service >/dev/null 2>&1 || true
     systemctl disable --now sma.service >/dev/null 2>&1 || true
 elif command -v rc-service >/dev/null 2>&1; then
     rc-service sma stop >/dev/null 2>&1 || true

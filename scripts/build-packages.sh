@@ -45,8 +45,10 @@ build_arch() {
         go build -trimpath \
         -ldflags "-s -w -X sma/internal/buildinfo.Version=v$version -X sma/internal/buildinfo.Revision=$revision -X sma/internal/buildinfo.BuildTime=$build_time" \
         -o "$binary" ./cmd/sma
+    CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" GOCACHE="$go_cache" go build -trimpath -ldflags "-s -w" -o "$stage_dir/$goarch/sma-update-worker" ./cmd/sma-update-worker
     mkdir -p "$stage_dir/package"
     install -m 0755 "$binary" "$stage_dir/package/sma"
+    install -m 0755 "$stage_dir/$goarch/sma-update-worker" "$stage_dir/package/sma-update-worker"
     printf '%s\n' "$version" > "$stage_dir/package/installed-version"
 
     NFPM_NAME=server-monitor-agent NFPM_ARCH="$package_arch" NFPM_VERSION="$version" NFPM_RELEASE="$package_release" SOURCE_DATE_EPOCH="$source_epoch" \
@@ -84,6 +86,9 @@ build_arch() {
         --target "$release_dir/sma_${version}_${universal_arch}.apk"
 
     install -m 0755 "$binary" "$universal/sma"
+    install -m 0755 "$stage_dir/$goarch/sma-update-worker" "$universal/sma-update-worker"
+    install -m 0644 packaging/systemd/sma-update-worker.* "$universal/"
+    install -m 0644 docs/managed-linux-updates.md "$universal/docs/"
     install -m 0644 "$stage_dir/package/installed-version" "$universal/installed-version"
     install -m 0755 scripts/sma-ctl.sh "$universal/sma-ctl.sh"
     install -m 0755 packaging/universal/install.sh "$universal/install.sh"

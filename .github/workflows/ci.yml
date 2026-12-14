@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212]
+    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212, codex/agent-managed-install-20261213, codex/resource-unification-linux-updates-20261214]
   pull_request:
-    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212]
+    branches: [main, codex/agent-auto-enrollment-20261212, codex/server-consistency-loop-20261212, codex/agent-managed-install-20261213, codex/resource-unification-linux-updates-20261214]
 
 permissions:
   contents: read
@@ -73,16 +73,16 @@ jobs:
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
           echo "$GOBIN" >> "$GITHUB_PATH"
 
-      - name: Build and stage 0.2.10 packages
+      - name: Build and stage 0.2.12 packages
         run: |
-          sh scripts/build-packages.sh 0.2.10
-          sh scripts/prepare-share.sh 0.2.10
+          sh scripts/build-packages.sh 0.2.12
+          sh scripts/prepare-share.sh 0.2.12
 
       - name: Test renamed DEB lifecycle
-        run: sudo env SMA_RUN_INSTALL_TESTS=1 sh scripts/test-install-linux.sh dist/packages/server-monitor-agent_0.2.10_linux_amd64.deb
+        run: sudo env SMA_RUN_INSTALL_TESTS=1 sh scripts/test-install-linux.sh dist/packages/server-monitor-agent_0.2.12_linux_amd64.deb
 
       - name: Test legacy migration and unrelated sma isolation
-        run: sudo env SMA_RUN_INSTALL_TESTS=1 NFPM_BIN="$(command -v nfpm)" sh scripts/test-auto-installer-linux.sh dist/share-v0.2.10 0.2.10
+        run: sudo env SMA_RUN_INSTALL_TESTS=1 NFPM_BIN="$(command -v nfpm)" sh scripts/test-auto-installer-linux.sh dist/share-v0.2.12 0.2.12
 
       - name: Upload tested Linux candidate packages
         uses: actions/upload-artifact@v4

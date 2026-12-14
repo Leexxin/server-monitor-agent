@@ -113,6 +113,10 @@ echo '查看 Bearer Token（root）：/opt/sma/bin/sma-ctl token show'
 
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     copy_file "$script_dir/sma.service" /etc/systemd/system/sma.service 0644
+    if [ -f "$script_dir/sma-update-worker" ]; then
+        copy_file "$script_dir/sma-update-worker" "$install_root/bin/sma-update-worker" 0755
+        chown root:root "$install_root/bin/sma-update-worker"
+    fi
     systemctl daemon-reload
     systemctl enable sma.service >/dev/null 2>&1 || true
     systemctl restart sma.service >/dev/null 2>&1 || true

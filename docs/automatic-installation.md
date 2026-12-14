@@ -61,3 +61,7 @@ Ubuntu/Debian v0.2.9 起使用独立包名 `server-monitor-agent`，不再与发
 ## 主动上报中心
 
 可在安装时提供每机受保护配置，安装后主动推送，中心通知待所有者选择后接入。现有拉取接口不变。见 [安装后主动上报](center-push.md)。
+
+## 中心按节点更新（Linux）
+
+Debian/Ubuntu 的签名任务、首次初始化、进度日志与失败处理见 [Linux 中心下发更新](managed-linux-updates.md)。此能力不改变 Windows 安装与升级流程。

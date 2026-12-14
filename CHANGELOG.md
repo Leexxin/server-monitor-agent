@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- Linux 增加独立 root 签名更新 worker，首次可信初始化后由中心按节点下发 DEB 更新任务；回传阶段、进度和固定文本日志，保留原配置和设备身份。本轮不更新 Windows Agent。详见 docs/managed-linux-updates.md。
+
 - Linux/Windows 可通过受保护的每机配置主动上报主机指标；中心先通知，再由所有者选择接入。
 - 重试、时效与身份去重，不向中心发送本机拉取 Token；原接口、默认监听和已有配置保留。
 

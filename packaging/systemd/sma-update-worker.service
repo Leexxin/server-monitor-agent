@@ -1,0 +1,14 @@
+[Unit]
+Description=SMA signed Linux update worker
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/sma/update-policy.json
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sma/bin/sma-update-worker
+User=root
+UMask=0077
+TimeoutStartSec=15min
+PrivateTmp=true
+ProtectHome=true
