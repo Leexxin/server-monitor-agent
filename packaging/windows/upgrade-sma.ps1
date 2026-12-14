@@ -9,8 +9,7 @@ try {
     if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run the upgrade as Administrator.' }
     if ($WaitForProcessId -gt 0) { $parent=Get-Process -Id $WaitForProcessId -ErrorAction SilentlyContinue; if ($parent -and -not $parent.WaitForExit(30000)) { throw 'Close the calling management process before upgrading.' } }
     $current=Get-ItemProperty -LiteralPath 'HKLM:\Software\SMA' -ErrorAction Stop
-    $config=Get-Content -Raw -LiteralPath (Join-Path $data 'center.json') | ConvertFrom-Json
-    $center=[Uri]$config.centerUrl
+    try { $config=Get-Content -Raw -LiteralPath (Join-Path $data 'center.json') | ConvertFrom-Json; $center=[Uri]$config.centerUrl } catch { throw 'Invalid center configuration.' }
     if ($center.Scheme -notin @('http','https') -or $center.UserInfo -or $center.Query -or $center.Fragment -or $center.AbsolutePath -ne '/' -or $config.enrollmentToken -notmatch '^[A-Za-z0-9_-]{43}$') { throw 'Invalid center configuration.' }
     Write-Step ('Checking update. Installed version: '+$current.Version)
     $manifest=Invoke-RestMethod -Uri ($center.AbsoluteUri.TrimEnd('/')+'/api/agent-updates/windows') -Headers @{Authorization=('Bearer '+$config.enrollmentToken)} -MaximumRedirection 0 -TimeoutSec 60
@@ -44,7 +43,7 @@ try {
     foreach ($name in @('config.json','center.json','token')) { $path=Join-Path $data $name; if (Test-Path -LiteralPath $path) { $preserve[$path]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash } }
     Write-Step 'Verified update; starting Windows Installer. Configuration and tokens will be retained.'
     $msiLog=$LogPath+'.msi.log'
-    $process=Start-Process msiexec.exe -ArgumentList @('/i',('"{0}"' -f $package),'/qn','/norestart','/L*v',('"{0}"' -f $msiLog)) -Wait -PassThru
+    $process=Start-Process msiexec.exe -ArgumentList @('/i',('"{0}"' -f $package),'SMA_ENABLE_REMOTE=0','/qn','/norestart','/L*v',('"{0}"' -f $msiLog)) -Wait -PassThru
     if ($process.ExitCode -notin @(0,3010)) { throw ('MSI failed: '+$process.ExitCode+'. See '+$msiLog) }
     foreach ($path in $preserve.Keys) { if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $preserve[$path]) { throw 'Post-upgrade configuration preservation check failed. See the upgrade log.' } }
     $installed=Get-ItemProperty -LiteralPath 'HKLM:\Software\SMA'

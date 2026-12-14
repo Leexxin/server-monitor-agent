@@ -6,7 +6,7 @@ SMA_ROOT=$(mktemp -d);trap 'rm -rf "$SMA_ROOT"' EXIT
 mkdir -p "$SMA_ROOT/config"
 listen=0.0.0.0:9108
 ufw(){ return 1; }
-ip(){ printf '192.0.2.0/24 dev eth0 proto kernel scope link\n'; }
+ip(){ printf '10.20.0.0/24 dev eth0 proto kernel scope link\n'; }
 mkdir -p "$SMA_ROOT/bin"
 export SMA_ROOT
 cat > "$SMA_ROOT/bin/firewall-cmd" <<'MOCK'
@@ -21,7 +21,7 @@ chmod +x "$SMA_ROOT/bin/firewall-cmd"
 PATH="$SMA_ROOT/bin:$PATH"
 prepare_network
 [ "$(wc -l < "$SMA_ROOT/config/network-rules" | tr -d ' ')" -eq 1 ]
-grep -Fq 'firewalld|9108|192.0.2.0/24' "$SMA_ROOT/config/network-rules"
+grep -Fq 'firewalld|9108|10.20.0.0/24' "$SMA_ROOT/config/network-rules"
 remove_network
 [ ! -f "$SMA_ROOT/config/network-rules" ]
 ! grep -q '192.168.33.124' "$SMA_ROOT/events"

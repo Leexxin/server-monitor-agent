@@ -188,3 +188,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## 系统身份与信息维度
 
 新增可选系统名称、显示版本、构建号、MachineGuid 的域隔离 SHA-256 和网卡 MAC/IP。原始 MachineGuid 不上报；不提权读取缺失字段。v1 保持兼容，交叉编译不能代替 Windows 实机验收；未更新 Agent 时不会自动出现这些字段。
+
+中心的一键安装显式传入 MSI 属性 `SMA_ENABLE_REMOTE=1`，可将旧版本的回环监听切换为远程；已经指定远程网卡地址时保留该地址与端口，防火墙已有来源限制不放宽。单独普通包升级与在线升级保留旧网络配置，在线升级显式传 `SMA_ENABLE_REMOTE=0`。也可在管理员 PowerShell 执行 `sma-ctl.exe remote enable`；切换失败会尝试恢复原监听。
+
+同一用户会话仅保留一个管理界面实例；从桌面或开始菜单再次打开会恢复托盘中的原窗口，不产生多个后台图标。开机自启指监控服务；管理界面仍按需打开。

@@ -61,6 +61,9 @@ try {
     }
     for($i=0;$i -lt 60 -and -not(Test-Path (Join-Path $temp 'push-received'));$i++){Start-Sleep -Seconds 1}
     if(-not(Test-Path (Join-Path $temp 'push-received'))){throw 'New MSI identity did not automatically report.'}
+    $ctl=Join-Path $env:ProgramFiles 'SMA/sma-ctl.exe'
+    & $ctl config listen '127.0.0.1:9108'
+    if ($LASTEXITCODE -ne 0) {throw 'Could not prepare preserved local-only policy.'}
     $original=@{}
     foreach($name in @('config.json','center.json','token')){$path=Join-Path $data $name;$original[$path]=(Get-FileHash -LiteralPath $path).Hash}
     $upgrade=Join-Path $env:ProgramFiles 'SMA/upgrade-sma.ps1'
@@ -81,6 +84,15 @@ try {
     if((Get-ItemProperty 'HKLM:\Software\SMA').Version -ne '0.3.3-rc.1' -or (Get-Service SMA).Status -ne 'Running'){if(Test-Path $log){Get-Content $log};throw 'Online MSI upgrade did not complete.'}
     foreach($path in $original.Keys){if((Get-FileHash -LiteralPath $path).Hash -ne $original[$path]){throw 'Upgrade changed a protected configuration or token.'}}
     if((Get-Content -Raw $log).Contains($key) -or (Get-Content -Raw $log).Contains($token)){throw 'Upgrade log leaked a credential.'}
+    & $ctl config listen '127.0.0.1:9108'
+    Remove-NetFirewallRule -Name 'SMA-Agent-Inbound'
+    & $ctl remote enable
+    if ($LASTEXITCODE -ne 0 -or (Get-Content -Raw (Join-Path $data 'config.json')|ConvertFrom-Json).listenAddress -ne '0.0.0.0:9108') {throw 'Explicit remote enable failed.'}
+    & $ctl config listen '127.0.0.1:9108'
+    Remove-NetFirewallRule -Name 'SMA-Agent-Inbound'
+    $reinstall=Start-Process msiexec.exe -ArgumentList @('/i',('"{0}"' -f $NewMsi),'SMA_ENABLE_REMOTE=1','/qn','/norestart') -Wait -PassThru
+    if ($reinstall.ExitCode -notin @(0,3010) -or (Get-Content -Raw (Join-Path $data 'config.json')|ConvertFrom-Json).listenAddress -ne '0.0.0.0:9108' -or -not (Get-NetFirewallRule -Name 'SMA-Agent-Inbound')) {throw 'Managed MSI remote enable failed.'}
+    foreach($path in $original.Keys | Where-Object {$_ -notlike '*config.json'}){if((Get-FileHash -LiteralPath $path).Hash -ne $original[$path]){throw 'Managed reinstall changed identity or token.'}}
     Write-Host 'PASS: fresh remote access with 401/token checks, scoped firewall, automatic identity/push, rejected hash/downgrade, detached CLI online upgrade, configuration and identity preservation.'
 } finally {
     if($job){Stop-Job $job -ErrorAction SilentlyContinue;Remove-Job $job -Force -ErrorAction SilentlyContinue}

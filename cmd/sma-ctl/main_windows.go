@@ -17,7 +17,6 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
-	"os/exec"
 	"sma/internal/buildinfo"
 	"sma/internal/reporting"
 	"sma/internal/securefile"
@@ -33,7 +32,7 @@ func main() {
 
 func execute(args []string) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
-		fmt.Println("SMA Windows management\n  status | doctor | start | stop | restart | enable | disable | logs | upgrade [--check]\n  config show | config listen IP:PORT\n  token show | token reset --yes\n  version\n  Install/upgrade: install-sma.ps1; uninstall: uninstall-sma.ps1 [-Purge] [-Yes]\nRun management commands in an elevated terminal. Tokens are shown only by token show.")
+		fmt.Println("SMA Windows management\n  status | doctor | start | stop | restart | enable | disable | logs | upgrade [--check] | remote enable\n  config show | config listen IP:PORT\n  token show | token reset --yes\n  version\n  Install/upgrade: install-sma.ps1; uninstall: uninstall-sma.ps1 [-Purge] [-Yes]\nRun management commands in an elevated terminal. Tokens are shown only by token show.")
 		return nil
 	}
 	if args[0] == "version" {
@@ -45,6 +44,11 @@ func execute(args []string) error {
 		return errors.New("administrator privileges required; open PowerShell as Administrator")
 	}
 	switch args[0] {
+	case "remote":
+		if len(args) != 2 || args[1] != "enable" {
+			return errors.New("usage: remote enable")
+		}
+		return enableRemote()
 	case "upgrade":
 		if len(args) > 2 || (len(args) == 2 && args[1] != "--check") {
 			return errors.New("usage: upgrade [--check]")
@@ -219,9 +223,8 @@ func provision() error {
 	}
 	_, pendingErr := os.Stat(filepath.Join(winagent.DataDir(), "network-default.pending"))
 	if fresh || pendingErr == nil {
-		script := `$ErrorActionPreference='Stop'; if (-not (Get-NetFirewallRule -Name 'SMA-Agent-Inbound' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name 'SMA-Agent-Inbound' -DisplayName 'SMA Agent inbound' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9108 -RemoteAddress LocalSubnet -Profile Any -Program '` + strings.ReplaceAll(filepath.Join(filepath.Dir(os.Args[0]), "sma.exe"), "'", "''") + `' | Out-Null }`
-		if out, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput(); err != nil {
-			return fmt.Errorf("configure SMA firewall: %w: %s", err, out)
+		if err := scopedFirewall(c.ListenAddress, false); err != nil {
+			return err
 		}
 		os.Remove(filepath.Join(winagent.DataDir(), "network-default.pending"))
 	}

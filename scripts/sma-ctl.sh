@@ -15,6 +15,7 @@ SMA 管理工具（修改操作请以 root 身份执行；系统提供 sudo 时�
   start | stop | restart      启动、停止、重启
   enable | disable            开启、关闭开机自启（不改变当前运行状态）
   logs [行数]                 查看服务日志，默认 100 行
+  remote enable               开启带鉴权的远程访问与限定来源的防火墙
   config show                 查看有效监听地址和 Token 文件位置
   config listen IP:端口       修改监听地址并重启，失败时恢复配置
   token ensure                补齐鉴权配置；保留已有 Token，并重启
@@ -125,7 +126,7 @@ prepare_network() {
     case "$listen" in 127.*|\[::1\]:*) return 0 ;; esac
     port=${listen##*:}
     case "$port" in ''|*[!0-9]*) fail 'Invalid firewall port'; return 1 ;; esac
-    networks=$({ printf '%s\n' 192.168.33.124; if command -v ip >/dev/null 2>&1; then ip -o -4 route show scope link 2>/dev/null | awk '$1 ~ /^[0-9]+\./ {print $1}'; fi; } | sort -u)
+    networks=$({ printf '%s\n' 192.168.33.124; if command -v ip >/dev/null 2>&1; then ip -o -4 route show scope link 2>/dev/null | awk '$1 ~ /^[0-9]+\./ {split($1,a,".");if(a[1]==10||(a[1]==192&&a[2]==168)||(a[1]==172&&a[2]>=16&&a[2]<=31))print $1}'; fi; } | sort -u)
     rule_file="$SMA_ROOT/config/network-rules"
     if command -v ufw >/dev/null 2>&1 && LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active'; then
         profile=/etc/ufw/applications.d/sma-agent-managed
@@ -387,6 +388,16 @@ main() {
             elif [ "$service_manager" = procd ]; then logread | tail -n "$lines";
             elif [ -f /var/log/sma.log ]; then tail -n "$lines" /var/log/sma.log;
             else fail '旧版 OpenRC 服务未配置日志文件；请检查系统日志或升级安装包。'; return 1; fi
+            ;;
+        remote)
+            [ "$#" -eq 1 ] && [ "$1" = enable ] || { fail 'Usage: remote enable'; return 2; }
+            load_config
+            remote_previous_listen=$listen
+            remote_port=${listen##*:}
+            case "$listen" in 127.*|\[::1\]:*) set_listen "0.0.0.0:$remote_port" || return 1 ;; esac
+            load_config
+            if ! prepare_network; then set_listen "$remote_previous_listen" || true; fail 'Remote firewall setup failed; previous listener restore attempted'; return 1; fi
+            printf '已开启带鉴权的远程访问；仅增加 LAN/中心来源的 SMA 规则。\n'
             ;;
         config)
             case "${1:-show}" in

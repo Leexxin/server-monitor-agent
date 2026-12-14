@@ -11,6 +11,7 @@
     <Property Id="MsiLogging" Value="voicewarmupx" />
     <Icon Id="SmaIcon.ico" SourceFile="$(var.Payload)\sma.ico" />
     <Property Id="ARPPRODUCTICON" Value="SmaIcon.ico" />
+    <Property Id="SMA_ENABLE_REMOTE" Value="0" Secure="yes" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPHELPLINK" Value="https://github.com/Leexxin/server-monitor-agent" />
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -43,8 +44,10 @@
       <Directory Id="ProgramMenuFolder"><Directory Id="SmaMenu" Name="SMA" /></Directory>
     </Directory>
     <CustomAction Id="Provision" FileKey="CtlExe" ExeCommand="provision" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="EnableManagedRemote" FileKey="CtlExe" ExeCommand="remote enable" Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
       <Custom Action="Provision" After="InstallFiles">NOT REMOVE~="ALL"</Custom>
+      <Custom Action="EnableManagedRemote" After="StartServices">NOT REMOVE~="ALL" AND SMA_ENABLE_REMOTE=1</Custom>
     </InstallExecuteSequence>
     <Feature Id="Complete" Title="SMA" Level="1">
       <ComponentRef Id="Agent" /><ComponentRef Id="Management" /><ComponentRef Id="Registration" /><ComponentRef Id="Gui" />

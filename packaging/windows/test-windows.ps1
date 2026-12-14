@@ -62,6 +62,26 @@ if ($Lifecycle) {
     if ($guiProcess.ExitCode -ne 0) { throw "GUI verification failed; see $guiOutput" }
     Get-Content (Join-Path $guiOutput 'gui-result.txt')
     if ((Get-Service SMA).Status -ne 'Running') { throw 'Closing the GUI stopped the background agent.' }
+    Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class SmaGuiMessages{[DllImport("user32.dll")]public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}'
+    $resident=$null;$secondGui=$null
+    try {
+        $resident=Start-Process -FilePath $gui -PassThru
+        for($i=0;$i -lt 60;$i++){$resident.Refresh();if($resident.MainWindowHandle -ne 0){break};Start-Sleep -Milliseconds 250}
+        if($resident.MainWindowHandle -eq 0){throw 'Resident GUI did not open.'}
+        for($i=0;$i -lt 80;$i++){
+            $resident.Refresh();if($resident.HasExited){throw 'Closing GUI exited instead of minimizing to tray.'}
+            if($resident.MainWindowHandle -eq 0){break}
+            [void][SmaGuiMessages]::SendMessage($resident.MainWindowHandle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero)
+            Start-Sleep -Milliseconds 250
+        }
+        $resident.Refresh();if($resident.MainWindowHandle -ne 0){throw 'Close-to-tray did not hide the window.'}
+        $secondGui=Start-Process -FilePath $gui -PassThru
+        if(-not $secondGui.WaitForExit(10000)){throw 'Reopening created a duplicate resident GUI.'}
+        for($i=0;$i -lt 40;$i++){$resident.Refresh();if($resident.MainWindowHandle -ne 0){break};Start-Sleep -Milliseconds 250}
+        if($resident.MainWindowHandle -eq 0){throw 'Desktop reopen did not restore the resident GUI.'}
+        Write-Host 'PASS: actual GUI close hides to tray; reopening restores the existing process without duplicate icons.'
+    }finally{if($secondGui -and -not $secondGui.HasExited){$secondGui.Kill()};if($resident -and -not $resident.HasExited){$resident.Kill();$resident.WaitForExit()}}
+
     $network = Join-Path $env:ProgramFiles 'SMA/configure-network.ps1'
     & $network -ListenAddress '0.0.0.0:9108' -Sources '127.0.0.1'
     & $network -Read

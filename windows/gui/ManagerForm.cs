@@ -45,7 +45,7 @@ namespace SmaManager {
             meta.AutoSize=true; meta.Location=new Point(170,65); meta.ForeColor=Muted; top.Controls.Add(meta);
             banner.Dock=DockStyle.Top; banner.Height=54; banner.Padding=new Padding(24,12,24,6); banner.BackColor=Color.FromArgb(255,248,225); banner.Text="正在检查安装结果与服务状态…";
             var bottom=new Panel { Dock=DockStyle.Bottom,Height=46,Padding=new Padding(20,10,20,4) };
-            footer.Dock=DockStyle.Fill; footer.ForeColor=Muted; footer.Text="关闭此窗口后，SMA 服务仍在后台运行。"; bottom.Controls.Add(footer);
+            footer.Dock=DockStyle.Fill; footer.ForeColor=Muted; footer.Text="关闭窗口收起到托盘，监控服务不受影响。"; bottom.Controls.Add(footer);
             BuildOverview(); BuildConnection(); BuildMaintenance(); BuildDiagnostics();
             tabs.SelectedIndexChanged+=async delegate { if(TestDirectory==null&&tabs.SelectedIndex==3&&!busy&&output.TextLength==0)await Diagnose(); };
             Controls.Add(tabs); Controls.Add(banner); Controls.Add(top); Controls.Add(progress); Controls.Add(bottom);
@@ -66,7 +66,7 @@ namespace SmaManager {
             };
             var trayMenu=new ContextMenuStrip();
             trayMenu.Items.Add("打开 SMA 管理中心",null,delegate{ShowFromTray();});
-            trayMenu.Items.Add("退出管理界面（监控继续运行）",null,delegate{if(!busy){allowExit=true;Close();}});
+            trayMenu.Items.Add("退出管理界面（不停止服务）",null,delegate{if(!busy){allowExit=true;Close();}});
             tray.Icon=Icon;tray.Text="SMA 管理中心";tray.ContextMenuStrip=trayMenu;
             tray.Visible=TestDirectory==null;tray.DoubleClick+=delegate{ShowFromTray();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e) {
@@ -75,6 +75,7 @@ namespace SmaManager {
             };
             FormClosed+=delegate { tray.Visible=false;tray.Dispose(); refresh.Stop(); privacy.Stop(); ClearOwnedClipboard(); HideToken(); };
         }
+        public void RestoreFromTray(){ShowFromTray();}
         void ShowFromTray(){Show();WindowState=FormWindowState.Normal;Activate();}
         void ExitForMaintenance(){allowExit=true;Close();}
         TableLayoutPanel Page(string title) {
