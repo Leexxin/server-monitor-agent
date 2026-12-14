@@ -4,8 +4,6 @@ package managedupdate
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -166,11 +164,10 @@ func (w *Worker) execute(ctx context.Context, m Manifest) error {
 		r.Body.Close()
 		return errors.New("PACKAGE_WRITE_FAILED")
 	}
-	h := sha256.New()
-	n, e := io.Copy(io.MultiWriter(f, h), io.LimitReader(r.Body, m.Size+1))
+	e = CopyPackage(f, r.Body, m.Size, m.SHA256)
 	f.Close()
 	r.Body.Close()
-	if e != nil || n != m.Size || hex.EncodeToString(h.Sum(nil)) != m.SHA256 {
+	if e != nil {
 		return errors.New("PACKAGE_HASH_MISMATCH")
 	}
 	if e = w.emit(ctx, "verifying", 50, "SHA256 and length verified", ""); e != nil {

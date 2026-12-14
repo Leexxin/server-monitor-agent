@@ -1,10 +1,14 @@
 package managedupdate
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"io"
 	"runtime"
 	"testing"
 	"time"
@@ -56,5 +60,22 @@ func TestPolicyAndVersion(t *testing.T) {
 	}
 	if Newer("0.2.11", "v0.2.11") || Newer("0.2.10", "0.2.11") {
 		t.Fatal("downgrade accepted")
+	}
+}
+
+func TestPackageDigestAndLength(t *testing.T) {
+	data := []byte("verified package bytes")
+	sum := sha256.Sum256(data)
+	digest := hex.EncodeToString(sum[:])
+	if err := CopyPackage(io.Discard, bytes.NewReader(data), int64(len(data)), digest); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{data[:len(data)-1], append(append([]byte{}, data...), 0), []byte("tampered package bytes")} {
+		if err := CopyPackage(io.Discard, bytes.NewReader(bad), int64(len(data)), digest); err == nil {
+			t.Fatal("corrupt package accepted")
+		}
+	}
+	if err := CopyPackage(io.Discard, bytes.NewReader(data), 65*1024*1024, digest); err == nil {
+		t.Fatal("oversized response accepted")
 	}
 }

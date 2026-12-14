@@ -3,15 +3,31 @@ package managedupdate
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/url"
 	"regexp"
 	"runtime"
 	"strconv"
 	"time"
 )
+
+// CopyPackage bounds the response and checks the signed byte length and digest.
+func CopyPackage(dst io.Writer, src io.Reader, size int64, digest string) error {
+	if size < 8 || size > 64*1024*1024 {
+		return errors.New("PACKAGE_SIZE_INVALID")
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(dst, h), io.LimitReader(src, size+1))
+	if err != nil || n != size || hex.EncodeToString(h.Sum(nil)) != digest {
+		return errors.New("PACKAGE_HASH_MISMATCH")
+	}
+	return nil
+}
 
 const PolicyPath = "/etc/sma/update-policy.json"
 const StateDir = "/var/lib/sma-updates"
